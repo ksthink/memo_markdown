@@ -633,6 +633,7 @@ html, body {
   flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0;
   scrollbar-width: thin; scrollbar-color: var(--border) transparent;
   caret-color: transparent;
+  position: relative; /* 굵은 커서(#custom-caret)가 글과 함께 스크롤되도록 기준 상자로 둠 */
 }
 #milkdown-editor .ProseMirror { caret-color: transparent; position: relative; }
 #milkdown-editor .cm-editor .cm-cursor { border-left-color: #f0c040 !important; border-left-width: 4px !important; }

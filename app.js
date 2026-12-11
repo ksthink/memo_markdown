@@ -1716,8 +1716,10 @@ async function initApp() {
 
 // ─── CUSTOM CARET ─────────────────────────────────────────
 const customCaret = document.getElementById('custom-caret');
-const editorWrapEl = document.getElementById('editor-wrap');
+const caretBox = document.getElementById('milkdown-editor'); // 스크롤되는 상자 — 커서도 이 안에 있어 글과 함께 움직임
 
+let caretObserved = null;
+const caretResize = new ResizeObserver(() => updateCustomCaret());
 function updateCustomCaret() {
   const sel = window.getSelection();
   if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) {
@@ -1729,14 +1731,20 @@ function updateCustomCaret() {
     customCaret.style.display = 'none';
     return;
   }
+  // 코드 블록은 자체 커서(굵게 꾸며 둠)를 그리므로 겹치지 않게 숨김
+  const anchorEl = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  if (anchorEl?.closest('.cm-editor')) { customCaret.style.display = 'none'; return; }
+  if (customCaret.parentElement !== caretBox) caretBox.appendChild(customCaret); // 편집기가 다시 그려져도 제자리 유지
+  // 이미지가 늦게 로드되는 등 글 높이가 바뀌면 커서 위치도 다시 계산
+  if (caretObserved !== proseMirror) { caretObserved = proseMirror; caretResize.disconnect(); caretResize.observe(proseMirror); }
   const range = sel.getRangeAt(0);
   let rect = range.getClientRects()[0] || range.getBoundingClientRect();
   if (!rect || rect.height === 0) rect = emptyLineCaretRect(sel);
-  const wrapRect = editorWrapEl.getBoundingClientRect();
+  const boxRect = caretBox.getBoundingClientRect();
   if (!rect || rect.height === 0) { customCaret.style.display = 'none'; return; }
   customCaret.style.display = 'block';
-  customCaret.style.left = (rect.left - wrapRect.left) + 'px';
-  customCaret.style.top = (rect.top - wrapRect.top) + 'px';
+  customCaret.style.left = (rect.left - boxRect.left + caretBox.scrollLeft) + 'px';
+  customCaret.style.top = (rect.top - boxRect.top + caretBox.scrollTop) + 'px';
   customCaret.style.height = rect.height + 'px';
 }
 
@@ -1760,6 +1768,7 @@ function emptyLineCaretRect(sel) {
 document.addEventListener('selectionchange', updateCustomCaret);
 document.addEventListener('keyup', updateCustomCaret);
 document.addEventListener('click', () => requestAnimationFrame(updateCustomCaret));
+window.addEventListener('resize', () => requestAnimationFrame(updateCustomCaret));
 
 if (isAuthed()) {
   resetIdleTimer();
