@@ -107,13 +107,15 @@ export async function logout() {
   location.reload();
 }
 
-// 토큰(JWT)에 들어 있는 이메일 — 표시·기록용이며 접근 권한은 DB가 user_id로 판단
-export function currentUserEmail() {
+// 토큰(JWT) 내용 읽기 — 표시·경로 계산용이며 접근 권한은 서버(RLS)가 판단
+function tokenClaims() {
   try {
     const payload = getSession().access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(payload)).email || '';
-  } catch { return ''; }
+    return JSON.parse(decodeURIComponent(escape(atob(payload))));
+  } catch { return {}; }
 }
+export function currentUserEmail() { return tokenClaims().email || ''; }
+export function currentUserId() { return tokenClaims().sub || ''; }
 
 // 현재 비밀번호를 확인한 뒤 새 비밀번호로 변경
 export async function changePassword(currentPassword, newPassword) {

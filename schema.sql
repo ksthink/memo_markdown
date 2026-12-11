@@ -22,3 +22,6 @@ create policy notes_owner on notes
   for all to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- ─── 노트 이미지 저장소 ───
+-- storage-note-images.sql 을 이어서 실행하세요.

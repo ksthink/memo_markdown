@@ -1,4 +1,4 @@
-// auth.js / db.js 단위 테스트 — 가짜 fetch·localStorage만 사용하며 네트워크에 접속하지 않습니다.
+// auth.js / db.js / storage.js 단위 테스트 — 가짜 fetch·localStorage만 사용하며 네트워크에 접속하지 않습니다.
 // 실행: npm test
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,6 +34,7 @@ store.set('md_user', 'old@example.com');
 const auth = await import('../auth.js');
 const legacyRemovedAtImport = !store.has('md_user');
 const db = await import('../db.js');
+const storage = await import('../storage.js');
 const { SUPABASE_URL, SUPABASE_KEY } = await import('../config.js');
 const { SESSION_KEY } = auth;
 const AUTH = `${SUPABASE_URL}/auth/v1/`;
@@ -564,4 +565,62 @@ test('patchNote: keepalive option is passed to fetch only when requested', async
   await db.patchNote('n1', { title: 'b' }, { keepalive: true });
   assert.equal(calls[0].opts.keepalive, false);
   assert.equal(calls[1].opts.keepalive, true);
+});
+
+// ---------- storage (note images) ----------
+const STORAGE = `${SUPABASE_URL}/storage/v1/object/`;
+const img = (type = 'image/png', size = 10) => new File([new Uint8Array(size)], 'a', { type });
+
+test('currentUserId: reads sub from the token', () => {
+  putSession({ access_token: jwt({ sub: 'user-123', email: 'me@example.com' }) });
+  assert.equal(auth.currentUserId(), 'user-123');
+  store.set(SESSION_KEY, '{bad');
+  assert.equal(auth.currentUserId(), '');
+});
+test('imageObjectPath: user folder + id + extension from mime type', () => {
+  assert.equal(storage.imageObjectPath('u1', img('image/jpeg'), 'X'), 'u1/X.jpg');
+  assert.equal(storage.imageObjectPath('u1', img('image/webp'), 'X'), 'u1/X.webp');
+  assert.match(storage.imageObjectPath('u1', img()), /^u1\/[0-9a-f-]{36}\.png$/);
+});
+test('checkImage: rejects svg, non-images and files over the limit', () => {
+  assert.throws(() => storage.checkImage(img('image/svg+xml')), /이미지만/);
+  assert.throws(() => storage.checkImage(img('text/plain')), /이미지만/);
+  assert.throws(() => storage.checkImage(img('image/png', storage.MAX_IMAGE_BYTES + 1)), /MB 이하/);
+  storage.checkImage(img('image/png', storage.MAX_IMAGE_BYTES));
+});
+test('uploadImage: posts to the user folder and returns a permanent public URL', async () => {
+  putSession({ access_token: jwt({ sub: 'u1' }) });
+  queue(json(200, { Key: 'note-images/u1/x.png' }));
+  const url = await storage.uploadImage(img());
+  assert.equal(calls.length, 1);
+  const c = calls[0];
+  assert.equal(c.opts.method, 'POST');
+  assert.match(c.url, new RegExp(`^${STORAGE}note-images/u1/[0-9a-f-]{36}\\.png$`));
+  assert.equal(hdr(c, 'Content-Type'), 'image/png');
+  assert.equal(hdr(c, 'x-upsert'), 'false');
+  assert.equal(hdr(c, 'apikey'), SUPABASE_KEY);
+  assert.equal(url, c.url.replace('/object/', '/object/public/'));
+  assert.ok(!url.startsWith('blob:'));
+});
+test('uploadImage: 401 → refresh once and retry with the new token', async () => {
+  putSession({ access_token: jwt({ sub: 'u1' }) });
+  queue(json(401, { message: 'jwt expired' }), json(200, { access_token: jwt({ sub: 'u1' }) + 'N', refresh_token: 'RT2', expires_in: 3600 }), json(200, {}));
+  await storage.uploadImage(img());
+  assert.equal(calls.length, 3);
+  assert.ok(calls[1].url.startsWith(AUTH + 'token?grant_type=refresh_token'));
+  assert.ok(hdr(calls[2], 'Authorization').endsWith('N'));
+});
+test('uploadImage: invalid file is rejected before any request', async () => {
+  putSession({ access_token: jwt({ sub: 'u1' }) });
+  await assert.rejects(storage.uploadImage(img('image/svg+xml')), /이미지만/);
+  assert.equal(calls.length, 0);
+});
+test('uploadImage: server errors become readable messages', async () => {
+  putSession({ access_token: jwt({ sub: 'u1' }) });
+  queue(json(413, { message: 'Payload too large' }));
+  await assert.rejects(storage.uploadImage(img()), /MB 이하/);
+  queue(json(400, { message: 'Bucket not found' }));
+  await assert.rejects(storage.uploadImage(img()), /저장소가 아직 준비되지/);
+  queue(json(403, { message: 'new row violates row-level security policy' }));
+  await assert.rejects(storage.uploadImage(img()), /올리지 못했어요. \(403/);
 });

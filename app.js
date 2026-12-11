@@ -1,6 +1,7 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB } from './db.js';
+import { uploadImage } from './storage.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
 const themeToggle = document.getElementById('theme-toggle');
@@ -535,6 +536,25 @@ async function initEditor() {
           codeBlock: { label: '코드 블록' },
           table: { label: '표' },
           math: { label: '수식' },
+        },
+      },
+      // 이미지 버튼·붙여넣기·끌어다 놓기 모두 여기로 올라감 (기본값은 새로고침하면 사라지는 blob: 주소)
+      'image-block': {
+        uploadButton: '이미지 올리기',
+        confirmButton: '확인 ⏎',
+        uploadPlaceholderText: '또는 이미지 주소 붙여넣기…',
+        captionPlaceholderText: '이미지 설명',
+        onUpload: async (file) => {
+          showToast('이미지를 올리는 중…');
+          try {
+            const url = await uploadImage(file);
+            showToast('이미지를 올렸어요.');
+            return url;
+          } catch (e) {
+            console.error(e);
+            showToast(e.message);
+            throw e;
+          }
         },
       },
     },
