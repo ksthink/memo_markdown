@@ -1,0 +1,50 @@
+# main에 올라오면 테스트를 먼저 돌리고, 통과했을 때만 Vercel 프로덕션에 배포합니다.
+# (Vercel의 main 자동 배포는 vercel.json에서 꺼 두었습니다.)
+# 필요한 저장소 Secret: VERCEL_TOKEN
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: team_tNFJx2x0w4pQsNwH2ckcvp0U
+  VERCEL_PROJECT_ID: prj_YF6T2jxam48ZrsUwJ1oAGQ2oHhlN
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Vercel 설정 가져오기
+        run: npx --yes vercel@latest pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      - name: 빌드
+        run: npx --yes vercel@latest build --prod --token=${{ secrets.VERCEL_TOKEN }}
+      - name: 프로덕션 배포
+        run: npx --yes vercel@latest deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
