@@ -156,3 +156,26 @@ export async function uploadImage(file) {
   if (!url) throw new Error('이미지는 올렸지만 주소를 받지 못했어요.');
   return url;
 }
+
+// ─── 이미지 정리 ───
+
+// 지운 노트들의 본문에만 있던 이미지 경로 (남은 노트 어디에도 쓰이지 않는 것만)
+export function unusedImagePaths(removedContents, remainingContents) {
+  const used = new Set(remainingContents.flatMap(findImageRefs));
+  return [...new Set(removedContents.flatMap(findImageRefs))].filter(p => !used.has(p));
+}
+
+// 이미지 파일 삭제 — 저장소 정책상 본인 폴더의 파일만 지워짐
+export async function deleteImages(paths) {
+  const userId = currentUserId();
+  const own = paths.filter(p => userId && p.startsWith(userId + '/'));
+  if (!own.length) return 0;
+  const res = await storageFetch(`object/${IMAGE_BUCKET}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prefixes: own }),
+  });
+  if (!res.ok) throw new Error(`이미지를 지우지 못했어요. (${res.status} ${await errorMessage(res)})`);
+  own.forEach(p => signedCache.delete(p));
+  return own.length;
+}

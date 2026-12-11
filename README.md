@@ -162,6 +162,8 @@ memyo/
 ├── .vercelignore               # 배포에서 제외할 파일 (*.sql, build-entry.js, tests/)
 ├── .gitignore                  # node_modules 제외
 ├── schema.sql                  # 새 프로젝트용 DB 스키마 (notes 테이블 + RLS 정책)
+├── storage-note-images.sql     # 노트 이미지용 비공개 저장소 + 본인 폴더 정책
+├── notes-trash.sql             # 기존 DB에 휴지통 칸(deleted_at) 추가
 ├── migrate-to-supabase-auth.sql # 기존 DB를 Supabase Auth + RLS로 옮기는 스크립트
 └── README.md                   # 이 문서
 ```
@@ -227,6 +229,8 @@ npm run bundle
 1. [Supabase](https://supabase.com/)에서 프로젝트를 생성합니다.
 2. **SQL Editor**에서 `schema.sql`을 실행하여 테이블을 생성합니다.
    (예전 방식의 DB를 쓰고 있었다면 `migrate-to-supabase-auth.sql`의 안내를 따릅니다.)
+   이어서 `storage-note-images.sql`(노트 이미지 저장소)을 실행합니다.
+   이미 쓰던 DB라면 `notes-trash.sql`(휴지통용 `deleted_at` 칸 추가)도 한 번 실행합니다. 새 DB는 `schema.sql`에 포함돼 있습니다.
 3. **Authentication → URL Configuration**의 Site URL을 앱 주소로 설정합니다. (인증 메일의 링크가 돌아올 주소)
 4. `config.js`의 Supabase 설정값을 본인의 프로젝트 값으로 교체합니다:
 

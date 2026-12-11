@@ -1057,6 +1057,30 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
   background: rgba(0,0,0,0.85); color: #fff;
 }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.show.has-action { pointer-events: auto; }
+#toast .toast-action {
+  margin-left: 12px; padding: 0; background: none; border: none;
+  color: inherit; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer;
+}
+
+/* ─── TRASH ─── */
+.sidebar-footer .logout-btn.active { color: var(--text-primary); font-weight: 700; }
+.trash-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 0 0 8px; padding: 8px 10px; border-radius: 6px;
+  background: var(--bg-hover); color: var(--text-secondary); font-size: 0.72rem;
+}
+.trash-bar button, .trash-actions button {
+  flex-shrink: 0; padding: 3px 10px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary);
+  font: inherit; font-size: 0.72rem;
+}
+.trash-bar button:hover:not(:disabled), .trash-actions button:hover { background: var(--bg-active); color: var(--text-primary); }
+.trash-bar button:disabled { opacity: 0.4; cursor: default; }
+.trash-actions { display: flex; gap: 6px; margin-top: 6px; }
+.trash-actions .trash-purge:hover { color: #e5534b; border-color: #e5534b; }
+.trash-item { cursor: default; }
+.trash-empty { padding: 24px 0; text-align: center; color: var(--text-muted); font-size: 0.78rem; }
 
 @keyframes blink-ul {
   from, to { opacity: 1; }

@@ -1,7 +1,7 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword } from './auth.js';
-import { loadNotes, createNoteDB, patchNote, removeNoteDB } from './db.js';
-import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown } from './storage.js';
+import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
+import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages } from './storage.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
 const themeToggle = document.getElementById('theme-toggle');
@@ -225,7 +225,10 @@ document.getElementById('show-register-btn').addEventListener('click', showRegis
 document.getElementById('show-login-btn').addEventListener('click', showLoginForm);
 
 // ─── STATE ────────────────────────────────────────────────
-let notes = [];
+let notes = [];              // 목록에 보이는 노트
+let trash = [];              // 휴지통 (deleted_at이 있는 노트)
+let trashMode = false;       // 사이드바에 휴지통을 보여주는 중인지
+const TRASH_DAYS = 30;       // 휴지통에서 이 기간이 지나면 영구 삭제
 let currentNoteId = null;
 let crepe = null;
 let searchQuery = '';
@@ -253,11 +256,24 @@ const hashtagPanel = document.getElementById('hashtag-panel');
 const tagListEl   = document.getElementById('tag-list');
 
 let toastTimer;
-function showToast(msg) {
+// action: { label, onClick } — 토스트 안에 '되돌리기' 같은 버튼을 붙임
+function showToast(msg, action) {
   toastEl.textContent = msg;
+  toastEl.classList.toggle('has-action', !!action);
+  if (action) {
+    const btn = document.createElement('button');
+    btn.className = 'toast-action';
+    btn.textContent = action.label;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      toastEl.classList.remove('show');
+      action.onClick();
+    });
+    toastEl.append(btn);
+  }
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), action ? 6000 : 2200);
 }
 
 function setSaveStatus(state) {
@@ -367,6 +383,7 @@ function escHtml(s) { const d = document.createElement('div'); d.textContent = s
 let ctxNoteId = null;
 
 function renderNoteList() {
+  if (trashMode) return renderTrashList();
   noteList.innerHTML = '';
   let filtered = notes.filter(n =>
     !searchQuery ||
@@ -391,6 +408,7 @@ function renderNoteList() {
     item.className = 'note-item' + (n.id === currentNoteId ? ' active' : '');
 
     const preview = (n.content || '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')   // 이미지는 미리보기에서 뺌
       .replace(/<[^>]*>/g, '')
       .replace(/[#*`>_\-\[\]()!~|\\]/g, '')
       .replace(/\s+/g, ' ')
@@ -403,7 +421,7 @@ function renderNoteList() {
       <div class="note-item-title">${escHtml(n.title || '제목 없음')}</div>
       <div class="note-item-meta">수정: ${updatedStr}<br>생성: ${createdStr}</div>
       <div class="note-item-preview">${escHtml(preview) || '내용 없음'}</div>
-      <button class="delete-btn" title="삭제">✕</button>
+      <button class="delete-btn" title="휴지통으로">✕</button>
     `;
 
     item.addEventListener('click', e => {
@@ -426,7 +444,69 @@ function renderNoteList() {
   });
 
   noteCountEl.textContent = `${notes.length}개의 노트`;
+  updateTrashButton();
 }
+
+// ─── TRASH ────────────────────────────────────────────────
+const trashBtn = document.getElementById('trash-btn');
+
+function updateTrashButton() {
+  trashBtn.textContent = trashMode ? '← 노트' : (trash.length ? `휴지통 ${trash.length}` : '휴지통');
+  trashBtn.classList.toggle('active', trashMode);
+}
+
+function daysLeft(n) {
+  const left = TRASH_DAYS - Math.floor((Date.now() - new Date(n.deleted_at)) / 86400000);
+  return Math.max(left, 0);
+}
+
+function renderTrashList() {
+  noteList.innerHTML = '';
+  const bar = document.createElement('div');
+  bar.className = 'trash-bar';
+  bar.innerHTML = `
+    <span>지운 노트는 ${TRASH_DAYS}일 뒤 완전히 삭제돼요.</span>
+    <button class="trash-empty-btn" ${trash.length ? '' : 'disabled'}>비우기</button>
+  `;
+  bar.querySelector('.trash-empty-btn').addEventListener('click', emptyTrash);
+  noteList.appendChild(bar);
+
+  const q = searchQuery.toLowerCase();
+  const items = trash
+    .filter(n => !q || (n.title || '').toLowerCase().includes(q) || (n.content || '').toLowerCase().includes(q))
+    .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
+
+  if (!items.length) {
+    const empty = document.createElement('div');
+    empty.className = 'trash-empty';
+    empty.textContent = '휴지통이 비어 있어요.';
+    noteList.appendChild(empty);
+  }
+  items.forEach(n => {
+    const item = document.createElement('div');
+    item.className = 'note-item trash-item';
+    item.innerHTML = `
+      <div class="note-item-title">${escHtml(n.title || '제목 없음')}</div>
+      <div class="note-item-meta">삭제: ${formatRelative(n.deleted_at)} · ${daysLeft(n)}일 남음</div>
+      <div class="trash-actions">
+        <button class="trash-restore">복원</button>
+        <button class="trash-purge">영구 삭제</button>
+      </div>
+    `;
+    item.querySelector('.trash-restore').addEventListener('click', () => restoreNote(n.id));
+    item.querySelector('.trash-purge').addEventListener('click', () => {
+      if (confirm(`'${n.title || '제목 없음'}' 노트를 완전히 삭제할까요?\n노트 속 이미지도 함께 지워지며 되돌릴 수 없어요.`)) purgeNotes([n.id]);
+    });
+    noteList.appendChild(item);
+  });
+  noteCountEl.textContent = `휴지통 ${trash.length}개`;
+  updateTrashButton();
+}
+
+trashBtn.addEventListener('click', () => {
+  trashMode = !trashMode;
+  renderNoteList();
+});
 
 // ─── CONTEXT MENU ─────────────────────────────────────────
 document.addEventListener('click', () => { contextMenu.style.display = 'none'; });
@@ -804,22 +884,34 @@ function syncFromEditor() {
   if (md !== lastSavedContent) { note.content = md; dirty = true; }
 }
 
+// 노트별로 저장 요청은 한 번에 하나씩: 겹쳐 보내면 앞 요청이 바꾼 수정 시각 때문에 뒤 요청이 충돌로 오인됨
+const savesInFlight = new Set();   // 저장 중인 노트 id
+const resaveQueued = new Set();    // 저장 중에 또 바뀌어서, 끝나면 한 번 더 저장할 노트 id
+
 async function saveCurrentNote({ keepalive = false } = {}) {
   if (!currentNoteId) return;
   const note = notes.find(n => n.id === currentNoteId);
   if (!note) return;
+  // 페이지를 떠나는 중이면 기다릴 수 없으므로 바로 보냄 (앞 요청이 성공한다고 보고 그 시각을 기준으로)
+  if (savesInFlight.has(note.id) && !keepalive) { resaveQueued.add(note.id); return; }
+  dirty = false; // 저장 중에 다시 편집하면 debounceSave가 true로 되돌림
+  await saveNote(note, { keepalive });
+}
 
+async function saveNote(note, { keepalive = false } = {}) {
   const title = note.title;
   const content = note.content;
-  dirty = false; // 저장 중에 다시 편집하면 debounceSave가 true로 되돌림
-  setSaveStatus('saving');
+  const expected = note.updated_at;          // 마지막으로 알고 있던 서버의 수정 시각
+  const stamp = new Date().toISOString();
+  note.updated_at = stamp;                   // 다음 저장은 이 시각을 기준으로 확인
+  savesInFlight.add(note.id);
+  if (currentNoteId === note.id) setSaveStatus('saving');
   try {
-    const updated = await patchNote(note.id, {
-      title,
-      content,
-      updated_at: new Date().toISOString(),
-    }, { keepalive: keepalive && new Blob([title || '', content || '']).size < 60000 });
-    note.updated_at = updated.updated_at;
+    const updated = await patchNote(note.id, { title, content, updated_at: stamp }, {
+      keepalive: keepalive && new Blob([title || '', content || '']).size < 60000,
+      expectedUpdatedAt: expected,
+    });
+    if (note.updated_at === stamp) note.updated_at = updated.updated_at;
     // 저장을 기다리는 동안 다른 노트로 옮겼다면, 지금 열린 노트의 저장 상태는 건드리지 않음
     if (currentNoteId === note.id) {
       lastSavedContent = content || '';
@@ -829,10 +921,72 @@ async function saveCurrentNote({ keepalive = false } = {}) {
     renderNoteList();
     if (hashtagPanel.classList.contains('active')) renderHashtags();
   } catch(e) {
+    if (note.updated_at === stamp) note.updated_at = expected;
+    if (e instanceof NoteConflictError) {
+      resaveQueued.delete(note.id);
+      await handleConflict(note, title, content, e.server);
+    } else {
+      console.error(e);
+      if (currentNoteId === note.id) { dirty = true; setSaveStatus('unsaved'); }
+      showToast('저장 오류: ' + e.message);
+    }
+  } finally {
+    savesInFlight.delete(note.id);
+    if (resaveQueued.delete(note.id) && notes.includes(note)) {
+      if (currentNoteId === note.id) dirty = false;
+      saveNote(note);
+    }
+  }
+}
+
+// 다른 기기에서 먼저 바뀐(또는 지워진) 노트를 저장하려 할 때:
+// 서버 내용은 그대로 두고, 이 기기에서 쓴 내용은 '사본' 노트로 따로 저장해서 어느 쪽도 잃지 않게 함
+async function handleConflict(note, title, content, server) {
+  // 앞서 보낸 저장이 실제로는 반영됐는데 응답만 못 받은 경우 — 내용이 같으면 충돌이 아님
+  if (server && !server.deleted_at && server.title === title && server.content === content) {
+    note.updated_at = server.updated_at;
+    if (currentNoteId === note.id) {
+      lastSavedContent = content || ''; lastSavedTitle = title || '';
+      setSaveStatus(dirty ? 'unsaved' : 'saved');
+      if (dirty) debounceSave();
+    }
+    return;
+  }
+  let copy;
+  try {
+    copy = await createNoteDB({
+      user_email: currentUserEmail(),
+      title: `${title || '제목 없음'} (이 기기 사본)`,
+      content: content || '',
+      updated_at: new Date().toISOString(),
+    });
+    if (!copy) throw new Error('사본 노트를 만들지 못했어요.');
+  } catch (e) {
     console.error(e);
     if (currentNoteId === note.id) { dirty = true; setSaveStatus('unsaved'); }
-    showToast('저장 오류: ' + e.message);
+    showToast('다른 기기에서 바뀐 노트라 저장하지 못했어요. 내용을 복사해 두세요.');
+    return;
   }
+  // 원래 노트는 서버 상태로 맞춤
+  notes = notes.filter(n => n.id !== note.id);
+  if (server) {
+    if (server.deleted_at) trash = [server, ...trash.filter(n => n.id !== server.id)];
+    else notes.unshift(server);
+  }
+  notes.unshift(copy);
+  if (currentNoteId === note.id) {
+    // 에디터에 보이는 내용은 그대로 두고, 이제부터는 사본 노트에 저장
+    currentNoteId = copy.id;
+    noteTitle.value = copy.title;
+    lastSavedTitle = copy.title;
+    lastSavedContent = copy.content;
+    syncFromEditor();
+    if (dirty) debounceSave(); else setSaveStatus('saved');
+  }
+  renderNoteList();
+  showToast(server
+    ? '다른 기기에서 먼저 바뀐 노트예요. 지금 쓴 내용은 사본으로 따로 저장했어요.'
+    : '다른 기기에서 지운 노트예요. 지금 쓴 내용은 사본으로 따로 저장했어요.');
 }
 
 // 저장하지 않은 변경이 있으면 지금 바로 저장 (탭을 닫거나 다른 탭·앱으로 넘어갈 때)
@@ -914,26 +1068,134 @@ async function selectNote(id) {
   setTimeout(() => { applyHashtagHighlight(); setupImageResizeGrips(); buildToc(); }, 300);
 }
 
+function closeEditor() {
+  currentNoteId = null;
+  dirty = false;
+  titleBar.style.display = 'none';
+  editorWrap.style.display = 'none';
+  emptyEditor.style.display = 'flex';
+  if (crepe && editorReady) crepe.editor.action(replaceAll(''));
+  setSaveStatus('unsaved');
+}
+
+function deletedColumnMissing(e) {
+  return /deleted_at/.test(e.message) && /column|schema/i.test(e.message);
+}
+
+// 삭제 = 휴지통으로 옮기기 (되돌리기 가능). 영구 삭제는 휴지통에서
 async function removeNote(id) {
-  if (!confirm('이 노트를 삭제할까요?')) return;
+  const note = notes.find(n => n.id === id);
+  if (!note) return;
+  if (currentNoteId === id) { syncFromEditor(); clearTimeout(saveTimer); saveTimer = null; }
+  const stamp = new Date().toISOString();
   try {
-    await removeNoteDB(id);
+    // 아직 저장하지 않은 내용도 함께 넣어서 휴지통에서 복원했을 때 그대로 남게 함
+    const updated = await patchNote(id, { title: note.title, content: note.content, deleted_at: stamp, updated_at: stamp },
+      { expectedUpdatedAt: savesInFlight.has(id) ? undefined : note.updated_at });
     notes = notes.filter(n => n.id !== id);
-    if (currentNoteId === id) {
-      currentNoteId = null;
-      titleBar.style.display = 'none';
-      editorWrap.style.display = 'none';
-      emptyEditor.style.display = 'flex';
-      if (crepe && editorReady) crepe.editor.action(replaceAll(''));
-      setSaveStatus('unsaved');
-    }
+    trash = [updated, ...trash.filter(n => n.id !== id)];
+    if (currentNoteId === id) closeEditor();
     renderNoteList();
-    showToast('노트를 삭제했어요.');
+    showToast('휴지통으로 옮겼어요.', { label: '되돌리기', onClick: () => restoreNote(id) });
   } catch(e) {
     console.error(e);
-    showToast('삭제 오류: ' + e.message);
+    if (e instanceof NoteConflictError) {
+      showToast('다른 기기에서 먼저 바뀐 노트예요. 목록을 새로 불러왔어요. 다시 시도해 주세요.');
+      refreshFromServer({ force: true });
+    } else if (deletedColumnMissing(e)) {
+      showToast('휴지통을 쓰려면 notes-trash.sql을 먼저 실행해야 해요.');
+    } else {
+      showToast('삭제 오류: ' + e.message);
+    }
   }
 }
+
+async function restoreNote(id) {
+  const note = trash.find(n => n.id === id);
+  if (!note) return;
+  try {
+    const updated = await patchNote(id, { deleted_at: null, updated_at: new Date().toISOString() });
+    trash = trash.filter(n => n.id !== id);
+    notes = [updated, ...notes.filter(n => n.id !== id)];
+    renderNoteList();
+    showToast('노트를 복원했어요.');
+  } catch(e) {
+    console.error(e);
+    showToast('복원 오류: ' + e.message);
+  }
+}
+
+// 영구 삭제: 노트 행을 지우고, 다른 노트에서 쓰지 않는 이미지 파일도 함께 지움
+async function purgeNotes(ids, { quiet = false } = {}) {
+  const targets = trash.filter(n => ids.includes(n.id));
+  const done = [];
+  for (const n of targets) {
+    try { await removeNoteDB(n.id); done.push(n); }
+    catch (e) { console.error(e); if (!quiet) showToast('삭제 오류: ' + e.message); }
+  }
+  trash = trash.filter(n => !done.includes(n));
+  renderNoteList();
+  if (done.length && !quiet) showToast(done.length > 1 ? `노트 ${done.length}개를 완전히 삭제했어요.` : '노트를 완전히 삭제했어요.');
+  if (done.length) cleanupImages(done.map(n => n.content || ''));
+}
+
+// 다른 기기에서 같은 이미지를 다른 노트에 붙여 넣었을 수 있으므로 서버의 최신 본문으로 확인한 뒤 지움
+async function cleanupImages(removedContents) {
+  try {
+    const remaining = await loadNotes();
+    const paths = unusedImagePaths(removedContents, remaining.map(n => n.content || ''));
+    if (paths.length) await deleteImages(paths);
+  } catch (e) {
+    console.error('이미지 정리 실패', e);
+  }
+}
+
+async function emptyTrash() {
+  if (!trash.length) return;
+  if (!confirm(`휴지통의 노트 ${trash.length}개를 완전히 삭제할까요?\n노트 속 이미지도 함께 지워지며 되돌릴 수 없어요.`)) return;
+  await purgeNotes(trash.map(n => n.id));
+}
+
+// 휴지통에서 기간이 지난 노트는 앱을 열 때 조용히 정리
+function purgeExpiredTrash() {
+  const expired = trash.filter(n => Date.now() - new Date(n.deleted_at) > TRASH_DAYS * 86400000).map(n => n.id);
+  if (expired.length) purgeNotes(expired, { quiet: true });
+}
+
+// ─── 다른 기기와 맞추기 ─────────────────────────────────────
+// 탭으로 돌아오면 서버의 최신 노트를 받아옴. 편집 중인(저장 안 된) 노트는 건드리지 않고, 저장할 때 충돌로 처리됨
+const sameTime = (a, b) => Date.parse(a) === Date.parse(b);
+let refreshing = false;
+
+async function refreshFromServer({ force = false } = {}) {
+  if (refreshing || (!force && savesInFlight.size)) return;
+  refreshing = true;
+  try {
+    const all = await loadNotes();
+    if (savesInFlight.size && !force) return;
+    syncFromEditor();
+    const editing = currentNoteId && (dirty || savesInFlight.has(currentNoteId)) ? notes.find(n => n.id === currentNoteId) : null;
+    const before = notes.find(n => n.id === currentNoteId);
+    notes = all.filter(n => !n.deleted_at).map(n => (editing && n.id === editing.id) ? editing : n);
+    trash = all.filter(n => n.deleted_at && n.id !== editing?.id);
+    if (editing && !notes.includes(editing)) notes.unshift(editing); // 서버에서 지워졌어도 저장 시 사본으로 살림
+
+    if (currentNoteId && !editing) {
+      const fresh = notes.find(n => n.id === currentNoteId);
+      if (!fresh) closeEditor();
+      else if (!before || !sameTime(before.updated_at, fresh.updated_at)) await selectNote(currentNoteId);
+    }
+    renderNoteList();
+    if (hashtagPanel.classList.contains('active')) renderHashtags();
+  } catch (e) {
+    console.error('새로고침 실패', e);
+  } finally {
+    refreshing = false;
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && app.classList.contains('active')) refreshFromServer();
+});
 
 // ─── TITLE EDIT ───────────────────────────────────────────
 noteTitle.addEventListener('input', () => {
@@ -1106,8 +1368,11 @@ async function initApp() {
 
   try {
     await initEditor();
-    notes = await loadNotes();
+    const all = await loadNotes();
+    notes = all.filter(n => !n.deleted_at);
+    trash = all.filter(n => n.deleted_at);
     renderNoteList();
+    purgeExpiredTrash();
     if (notes.length > 0) selectNote(notes[0].id);
   } catch(e) {
     console.error(e);

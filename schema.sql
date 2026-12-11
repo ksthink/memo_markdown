@@ -11,7 +11,8 @@ create table if not exists notes (
   title       text        not null default '제목 없음',
   content     text        not null default '',
   updated_at  timestamptz not null default now(),
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  deleted_at  timestamptz                         -- 휴지통에 넣은 시각 (비어 있으면 일반 노트)
 );
 create index if not exists notes_user_id_idx on notes (user_id);
 

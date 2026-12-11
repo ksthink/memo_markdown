@@ -673,6 +673,65 @@ test('uploadImage: server errors become readable messages', async () => {
   await assert.rejects(storage.uploadImage(img()), /올리지 못했어요. \(403/);
 });
 
+// ---------- 저장 충돌 확인 / 휴지통 / 이미지 정리 ----------
+test('patchNote: expectedUpdatedAt adds an encoded updated_at filter', async () => {
+  putSession(); queue(json(200, [{ id: 'n1', updated_at: 'T2' }]));
+  await db.patchNote('n1', { title: 'x' }, { expectedUpdatedAt: '2026-12-11T01:02:03.456+00:00' });
+  assert.equal(calls[0].url, REST + 'notes?id=eq.n1&updated_at=eq.2026-12-11T01%3A02%3A03.456%2B00%3A00');
+});
+test('patchNote: conflict → NoteConflictError carrying the server row', async () => {
+  putSession(); queue(json(200, []), json(200, [{ id: 'n1', title: 'server', updated_at: 'T9' }]));
+  await assert.rejects(db.patchNote('n1', { title: 'mine' }, { expectedUpdatedAt: 'T1' }), e => {
+    assert.ok(e instanceof db.NoteConflictError);
+    assert.deepEqual(e.server, { id: 'n1', title: 'server', updated_at: 'T9' });
+    assert.match(e.message, /먼저 수정/);
+    return true;
+  });
+  assert.equal(calls[1].url, REST + 'notes?id=eq.n1&select=*');
+  assert.equal(calls[1].opts.method, undefined);
+});
+test('patchNote: conflict on a note deleted elsewhere → NoteConflictError with server null', async () => {
+  putSession(); queue(json(200, []), json(200, []));
+  await assert.rejects(db.patchNote('n1', { title: 'mine' }, { expectedUpdatedAt: 'T1' }), e => {
+    assert.ok(e instanceof db.NoteConflictError); assert.equal(e.server, null); assert.match(e.message, /삭제/);
+    return true;
+  });
+});
+test('patchNote: trash/restore send deleted_at', async () => {
+  putSession(); queue(json(200, [{ id: 'n1', deleted_at: 'D' }]), json(200, [{ id: 'n1', deleted_at: null }]));
+  await db.patchNote('n1', { deleted_at: 'D' });
+  await db.patchNote('n1', { deleted_at: null });
+  assert.equal(calls[0].opts.body, '{"deleted_at":"D"}');
+  assert.equal(calls[1].opts.body, '{"deleted_at":null}');
+});
+test('unusedImagePaths: only images no remaining note references', () => {
+  const removed = [`![a](note-image://${P1}) ![b](note-image://${P2})`, `![a again](note-image://${P1})`];
+  assert.deepEqual(storage.unusedImagePaths(removed, [`keep ![b](note-image://${P2})`, 'none']), [P1]);
+  assert.deepEqual(storage.unusedImagePaths(removed, []), [P1, P2]);
+  assert.deepEqual(storage.unusedImagePaths(['no images'], []), []);
+});
+test('deleteImages: one DELETE with prefixes, only own folder, clears cached URLs', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  queue(signResp(P1));
+  await storage.signImagePaths([P1]);
+  queue(json(200, [{ name: P1 }]));
+  assert.equal(await storage.deleteImages([P1, 'someone-else/x.png']), 1);
+  const c = calls[1];
+  assert.equal(c.url, STORAGE + 'object/note-images'); assert.equal(c.opts.method, 'DELETE');
+  assert.equal(c.opts.body, JSON.stringify({ prefixes: [P1] }));
+  queue(signResp(P1));
+  await storage.signImagePaths([P1]); // 캐시가 지워졌으니 다시 요청
+  assert.equal(calls.length, 3);
+});
+test('deleteImages: nothing to delete → no request; failure → error', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  assert.equal(await storage.deleteImages([]), 0);
+  assert.equal(await storage.deleteImages(['other/x.png']), 0);
+  assert.equal(calls.length, 0);
+  queue(json(403, { message: 'denied' }));
+  await assert.rejects(storage.deleteImages([P1]), /이미지를 지우지 못했어요\. \(403 denied\)/);
+});
+
 // ---------- editor bundle ----------
 // milkdown-crepe.bundle.js는 vendor/milkdown-crepe.patched.js(한글 IME 수정이 들어간 원본)를
 // 압축한 결과물이어야 함. npm 패키지에서 새로 빌드하면 이 수정이 빠지므로 여기서 막음.
