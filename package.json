@@ -6,7 +6,7 @@
   "description": "브라우저 기반 마크다운 WYSIWYG 노트 에디터",
   "scripts": {
     "bundle": "esbuild build-entry.js --bundle --format=esm --outfile=milkdown-crepe.bundle.js",
-    "test": "node --test tests/"
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@milkdown/crepe": "^7.20.0",
