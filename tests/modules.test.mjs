@@ -13,6 +13,8 @@ globalThis.localStorage = {
 };
 const loc = { hash: '', origin: 'https://memyo.test', pathname: '/app/', search: '?v=1', reloads: 0, reload() { this.reloads++; } };
 globalThis.location = loc;
+const sstore = new Map();
+globalThis.sessionStorage = { getItem: k => sstore.get(k) ?? null, setItem: (k, v) => sstore.set(k, String(v)), removeItem: k => sstore.delete(k) };
 const replaceCalls = [];
 globalThis.history = { replaceState: (...a) => { replaceCalls.push(a); loc.hash = ''; } };
 
@@ -50,7 +52,7 @@ const tick = () => new Promise(r => setImmediate(r));
 
 beforeEach(() => {
   assert.equal(handlers.length, 0, 'previous test left unused fake responses');
-  store.clear(); calls.length = 0; handlers = []; loc.reloads = 0; loc.hash = ''; replaceCalls.length = 0;
+  store.clear(); sstore.clear(); calls.length = 0; handlers = []; loc.reloads = 0; loc.hash = ''; replaceCalls.length = 0;
 });
 
 // ---------- session ----------
@@ -457,6 +459,50 @@ test('db: non-OK throws with status and body text in message', async () => {
   queue(json(409, {}));
   await assert.rejects(db.removeNoteDB('n1'), /^Error: 409 /);
   assert.equal(calls.length, 3);
+});
+
+// ---------- other sessions ----------
+test('logoutOthers: POST logout?scope=others with this session token, keeps this session', async () => {
+  putSession(); queue(empty(204));
+  await auth.logoutOthers();
+  assert.equal(calls[0].url, AUTH + 'logout?scope=others'); assert.equal(calls[0].opts.method, 'POST');
+  assert.equal(hdr(calls[0], 'Authorization'), 'Bearer AT1');
+  assert.equal(stored().access_token, 'AT1'); assert.equal(loc.reloads, 0);
+});
+test('checkSession: alive → true, GET without body', async () => {
+  putSession(); queue(json(200, { id: 'u' }));
+  assert.equal(await auth.checkSession(), true);
+  assert.equal(calls[0].url, AUTH + 'user'); assert.equal(calls[0].opts.method, 'GET');
+  assert.equal(calls[0].opts.body, undefined);
+  assert.equal(loc.reloads, 0);
+});
+test('checkSession: session revoked elsewhere → saves draft via hook, clears, flags, reloads', async () => {
+  putSession(); queue(json(403, { error_code: 'session_not_found' }));
+  let hookSawSession = null;
+  auth.onSessionEnd(() => { hookSawSession = !!auth.getSession(); });
+  assert.equal(await auth.checkSession(), false);
+  auth.onSessionEnd(null);
+  assert.equal(hookSawSession, true, 'hook runs before the session is cleared');
+  assert.equal(auth.getSession(), null); assert.equal(loc.reloads, 1);
+  assert.equal(sessionStorage.getItem(auth.KICKED_KEY), '1');
+});
+test('checkSession: network / other errors keep the session', async () => {
+  putSession(); queue(() => { throw new TypeError('Failed to fetch'); }, json(500, {}));
+  assert.equal(await auth.checkSession(), true);
+  assert.equal(await auth.checkSession(), true);
+  assert.equal(stored().access_token, 'AT1'); assert.equal(loc.reloads, 0);
+});
+test('checkSession: no session → no request', async () => {
+  assert.equal(await auth.checkSession(), true); assert.equal(calls.length, 0);
+});
+test('refresh revoked (refresh_token_not_found) → kicked flag; generic 400 → no flag', async () => {
+  putSession({ expires_at: now() - 10 }); queue(json(400, { error_code: 'refresh_token_not_found' }));
+  await assert.rejects(auth.getAccessToken());
+  assert.equal(loc.reloads, 1); assert.equal(sessionStorage.getItem(auth.KICKED_KEY), '1');
+  sstore.clear();
+  putSession({ expires_at: now() - 10 }); queue(json(400, { error_code: 'validation_failed' }));
+  await assert.rejects(auth.getAccessToken());
+  assert.equal(loc.reloads, 2); assert.equal(sessionStorage.getItem(auth.KICKED_KEY), null);
 });
 
 // ---------- logout ----------

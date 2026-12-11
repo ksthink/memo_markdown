@@ -1,5 +1,5 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
-import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword } from './auth.js';
+import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
 import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport, listMyImages, findOrphanImages } from './storage.js';
 import { makeZip } from './zip.js';
@@ -1243,6 +1243,7 @@ function clearDraftIfSaved(id, title, content) {
   if (d && d.id === id && d.title === title && d.content === content) localStorage.removeItem(DRAFT_KEY);
 }
 function writeDraft(note) {
+  if (!currentUserId()) return; // 이미 로그아웃된 뒤라면 앞서 남긴 백업을 덮어쓰지 않음
   try {
     localStorage.setItem(DRAFT_KEY, JSON.stringify({
       user: currentUserId(), id: note.id, title: note.title, content: note.content, expected: note._confirmed ?? note.updated_at,
@@ -1282,6 +1283,12 @@ function flushSave() {
   saveCurrentNote({ keepalive: true });
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+// 다른 기기에서 이 세션을 끊어 강제 로그아웃될 때: 쓰던 내용을 백업해 두고 다시 로그인하면 복구
+onSessionEnd(() => {
+  try { syncFromEditor(); } catch {}
+  const note = dirty && notes.find(n => n.id === currentNoteId);
+  if (note) writeDraft(note);
+});
 window.addEventListener('pagehide', flushSave);
 
 // ─── NOTE ACTIONS ─────────────────────────────────────────
@@ -1493,7 +1500,9 @@ async function refreshFromServer({ force = false } = {}) {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && app.classList.contains('active')) refreshFromServer();
+  if (document.visibilityState === 'visible' && app.classList.contains('active')) {
+    checkSession().then(alive => { if (alive) refreshFromServer(); });
+  }
 });
 
 // ─── TITLE EDIT ───────────────────────────────────────────
@@ -1613,6 +1622,21 @@ document.getElementById('change-pw-btn').addEventListener('click', () => {
 });
 document.getElementById('pw-cancel').addEventListener('click', () => pwDialog.close());
 
+document.getElementById('logout-others-btn').addEventListener('click', async e => {
+  fontMenu.classList.remove('open');
+  fontMenu.setAttribute('aria-hidden', 'true');
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    await logoutOthers();
+    showToast('다른 기기를 모두 로그아웃했어요.');
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 pwForm.addEventListener('submit', async e => {
   e.preventDefault();
   pwError.textContent = '';
@@ -1625,7 +1649,10 @@ pwForm.addEventListener('submit', async e => {
     else await changePassword(pwCurrent.value, pwNew.value);
     pwDialog.close();
     pwForm.reset();
-    showToast(pwResetMode ? '새 비밀번호를 저장했어요.' : '비밀번호를 변경했어요.');
+    // 비밀번호가 새어 바꾸는 경우를 위해 다른 기기는 모두 로그아웃
+    const others = await logoutOthers().then(() => true, () => false);
+    showToast((pwResetMode ? '새 비밀번호를 저장했어요.' : '비밀번호를 변경했어요.')
+      + (others ? ' 다른 기기는 로그아웃했어요.' : ''));
     pwResetMode = false;
   } catch (err) {
     pwError.textContent = err.message;
@@ -1682,6 +1709,7 @@ async function initApp() {
   app.classList.add('active');
   loading.style.display = 'flex';
 
+  checkSession();
   try {
     await initEditor();
     const all = await loadNotes();
@@ -1739,5 +1767,7 @@ if (isAuthed()) {
   loading.style.display = 'none';
   // 만료된 인증 링크 등으로 돌아온 경우 안내
   if (authRedirectError) showLoginMessage({ error: authRedirectError.message, resend: true });
+  else if (sessionStorage.getItem(KICKED_KEY)) showLoginMessage({ notice: '다른 기기에서 로그아웃됐어요.' });
+  sessionStorage.removeItem(KICKED_KEY);
   idInput.focus();
 }

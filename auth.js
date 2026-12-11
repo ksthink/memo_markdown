@@ -112,7 +112,7 @@ export async function authFetch(path, body, token, method = 'POST') {
       'Content-Type': 'application/json',
       ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(body || {}),
+    ...(method === 'GET' ? {} : { body: JSON.stringify(body || {}) }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -137,13 +137,46 @@ export function refreshSession() {
       return data.access_token;
     } catch (e) {
       // 갱신 토큰이 만료·폐기된 경우에만 로그아웃 (네트워크 오류·요청 제한은 유지)
-      if (e.status >= 400 && e.status < 500 && e.status !== 429) { clearSession(); location.reload(); }
+      if (e.status >= 400 && e.status < 500 && e.status !== 429) {
+        endSession({ kicked: ['session_not_found', 'refresh_token_not_found'].includes(e.code) });
+      }
       throw e;
     } finally {
       refreshPromise = null;
     }
   })();
   return refreshPromise;
+}
+
+// 세션이 서버에서 끊겼을 때(다른 기기에서 로그아웃 등) 정리 — 앱이 미저장 내용을 먼저 보관할 수 있게 훅 제공
+let sessionEndHandler = null;
+export function onSessionEnd(fn) { sessionEndHandler = fn; }
+export const KICKED_KEY = 'md_signed_out_elsewhere';
+function endSession({ kicked = false } = {}) {
+  try { sessionEndHandler?.(); } catch {}
+  clearSession();
+  if (kicked) try { sessionStorage.setItem(KICKED_KEY, '1'); } catch {}
+  location.reload();
+}
+
+// 이 기기만 남기고 같은 계정의 다른 세션 모두 폐기
+export async function logoutOthers() {
+  await authFetch('logout?scope=others', {}, await getAccessToken());
+}
+
+// 서버에 이 세션이 아직 살아 있는지 확인 — 다른 기기에서 끊었으면 바로 로그아웃
+// (액세스 토큰은 만료 전까지 유효해서 그대로 두면 최대 1시간 동안 계속 쓸 수 있음)
+export async function checkSession() {
+  const s = getSession();
+  if (!s) return true;
+  try {
+    await authFetch('user', null, await getAccessToken(), 'GET');
+    return true;
+  } catch (e) {
+    if (getSession()?.refresh_token !== s.refresh_token) return true; // 그사이 로그아웃·재로그인
+    if (e.code === 'session_not_found' || e.code === 'user_not_found') { endSession({ kicked: true }); return false; }
+    return true; // 네트워크 오류 등은 그대로 유지
+  }
 }
 
 export async function getAccessToken() {
