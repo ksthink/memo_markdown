@@ -1622,21 +1622,6 @@ document.getElementById('change-pw-btn').addEventListener('click', () => {
 });
 document.getElementById('pw-cancel').addEventListener('click', () => pwDialog.close());
 
-document.getElementById('logout-others-btn').addEventListener('click', async e => {
-  fontMenu.classList.remove('open');
-  fontMenu.setAttribute('aria-hidden', 'true');
-  const btn = e.currentTarget;
-  btn.disabled = true;
-  try {
-    await logoutOthers();
-    showToast('다른 기기를 모두 로그아웃했어요.');
-  } catch (err) {
-    showToast(err.message);
-  } finally {
-    btn.disabled = false;
-  }
-});
-
 pwForm.addEventListener('submit', async e => {
   e.preventDefault();
   pwError.textContent = '';
