@@ -684,6 +684,9 @@ test('editor bundle: minified, built from the patched source, exports what app.j
   assert.match(src, /export\s*\{[^}]*\bas Crepe\b/);
   assert.match(src, /export\s*\{[^}]*\bas replaceAll\b/);
   assert.match(src, /export\s*\{[^}]*\bas editorViewCtx\b/);
+  // 이미지 주소 입력 시 'Fragment is not defined' 오류가 나던 Milkdown 버그 수정이 유지되는지
+  const patched = await readFile(new URL('../vendor/milkdown-crepe.patched.js', import.meta.url), 'utf8');
+  assert.ok(!patched.includes('h(Fragment, null'), 'image link preview uses Vue Fragment3, not an undefined Fragment');
   const size = (await stat(new URL('../milkdown-crepe.bundle.js', import.meta.url))).size;
   assert.ok(size < 3_500_000, `bundle should be minified (got ${size} bytes)`);
 });

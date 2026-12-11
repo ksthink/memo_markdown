@@ -761,11 +761,6 @@ html, body {
   font-size: 0.82rem !important;
   font-family: var(--font) !important;
 }
-/* 업로드 버튼 숨김 (URL 입력만 허용) */
-#milkdown-editor .milkdown .milkdown-image-block .image-edit .link-importer .placeholder .uploader,
-#milkdown-editor .milkdown .milkdown-image-inline .empty-image-inline .link-importer .placeholder .uploader {
-  display: none !important;
-}
 
 /* ─── LIST MARKERS ─── */
 #milkdown-editor .milkdown .milkdown-list-item-block li .label-wrapper { color: var(--text-primary) !important; }

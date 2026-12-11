@@ -97297,7 +97297,7 @@ var ImageInput = defineComponent({
       ), /* @__PURE__ */ h("label", { class: "uploader", for: uuid.value }, /* @__PURE__ */ h(Icon2, { icon: uploadButton })), /* @__PURE__ */ h("span", { class: "text", onClick: () => {
         var _a22;
         return (_a22 = linkInputRef.value) == null ? void 0 : _a22.focus();
-      } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
+      } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment3, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
         "img",
         {
           src: currentLink.value,
@@ -107691,7 +107691,7 @@ var ImageInput2 = defineComponent({
       ), /* @__PURE__ */ h("label", { class: "uploader", for: uuid.value }, /* @__PURE__ */ h(Icon4, { icon: uploadButton })), /* @__PURE__ */ h("span", { class: "text", onClick: () => {
         var _a22;
         return (_a22 = linkInputRef.value) == null ? void 0 : _a22.focus();
-      } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
+      } }, uploadPlaceholderText))), currentLink.value && /* @__PURE__ */ h(Fragment3, null, /* @__PURE__ */ h("div", { class: "image-preview" }, /* @__PURE__ */ h(
         "img",
         {
           src: currentLink.value,

@@ -545,10 +545,14 @@ async function initEditor() {
       },
       // 이미지 버튼·붙여넣기·끌어다 놓기 모두 여기로 올라감 (기본값은 새로고침하면 사라지는 blob: 주소)
       'image-block': {
-        uploadButton: '이미지 올리기',
-        confirmButton: '확인 ⏎',
-        uploadPlaceholderText: '또는 이미지 주소 붙여넣기…',
-        captionPlaceholderText: '이미지 설명',
+        // Crepe 설정 이름은 block…/inline… 접두사가 붙어야 적용됨
+        blockUploadButton: '이미지 올리기',
+        blockConfirmButton: '확인',
+        blockUploadPlaceholderText: '또는 이미지 주소 붙여넣기',
+        blockCaptionPlaceholderText: '이미지 설명',
+        inlineUploadButton: '올리기',
+        inlineConfirmButton: '확인',
+        inlineUploadPlaceholderText: '또는 이미지 주소 붙여넣기',
         onUpload: async (file) => {
           showToast('이미지를 올리는 중…');
           try {
