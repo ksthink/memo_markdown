@@ -1,7 +1,8 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
-import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword } from './auth.js';
+import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword, signUp, resendSignup, authRedirectError } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
-import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages } from './storage.js';
+import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport } from './storage.js';
+import { makeZip } from './zip.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
 const themeToggle = document.getElementById('theme-toggle');
@@ -83,6 +84,8 @@ const idInput           = document.getElementById('id-input');
 const pwInput           = document.getElementById('pw-input');
 const loginBtn          = document.getElementById('login-btn');
 const loginError        = document.getElementById('login-error');
+const loginNotice       = document.getElementById('login-notice');
+const resendBtn         = document.getElementById('resend-btn');
 
 const regEmailInput     = document.getElementById('reg-email-input');
 const regNicknameInput  = document.getElementById('reg-nickname-input');
@@ -122,7 +125,7 @@ async function doLogin() {
   const email    = idInput.value.trim();
   const password = pwInput.value;
   if (!email || !password) {
-    loginError.textContent = '이메일과 비밀번호를 입력해 주세요.';
+    showLoginMessage({ error: '이메일과 비밀번호를 입력해 주세요.' });
     return;
   }
   loginBtn.disabled = true;
@@ -132,16 +135,16 @@ async function doLogin() {
     loginScreen.style.display = 'none';
     initApp();
   } catch(e) {
-    loginError.textContent = e.message;
+    // 오류 문구는 다시 입력할 때까지 남겨 둠 (빨간 테두리만 잠깐)
+    showLoginMessage({ error: e.message, resend: e.code === 'email_not_confirmed' });
     idInput.classList.add('error');
     pwInput.classList.add('error');
     pwInput.value = '';
     setTimeout(() => {
       idInput.classList.remove('error');
       pwInput.classList.remove('error');
-      loginError.textContent = '';
     }, 1800);
-    idInput.focus();
+    (e.code === 'email_not_confirmed' ? resendBtn : idInput).focus();
   } finally {
     loginBtn.disabled = false;
   }
@@ -159,42 +162,91 @@ async function doRegister() {
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     registerError.textContent = '올바른 이메일 형식이 아니에요.';
-    regEmailInput.classList.add('error');
-    setTimeout(() => { regEmailInput.classList.remove('error'); registerError.textContent = ''; }, 1800);
+    flashError(regEmailInput);
     return;
   }
   if (nickname.length < 2) {
     registerError.textContent = '닉네임은 2자 이상이어야 해요.';
-    regNicknameInput.classList.add('error');
-    setTimeout(() => { regNicknameInput.classList.remove('error'); registerError.textContent = ''; }, 1800);
+    flashError(regNicknameInput);
     return;
   }
   if (password.length < 6) {
     registerError.textContent = '비밀번호는 6자 이상이어야 해요.';
-    regPwInput.classList.add('error');
-    setTimeout(() => { regPwInput.classList.remove('error'); registerError.textContent = ''; }, 1800);
+    flashError(regPwInput);
     return;
   }
   registerBtn.disabled = true;
   try {
-    const data = await authFetch('signup', { email, password, data: { nickname } });
-    // 이메일 인증이 켜져 있으면 토큰 없이 응답이 오고, 인증 메일이 발송됨
-    const needsConfirm = !data.access_token;
-    registerSuccess.textContent = needsConfirm
-      ? '인증 메일을 보냈어요. 메일의 링크를 누른 뒤 로그인해 주세요.'
-      : '가입 완료! 로그인해 주세요 🎉';
-    regEmailInput.value = '';
+    const { session, existing } = await signUp(email, password, nickname);
     regNicknameInput.value = '';
     regPwInput.value = '';
-    setTimeout(() => { registerSuccess.textContent = ''; showLoginForm(); }, needsConfirm ? 5000 : 1600);
+    regEmailInput.value = '';
+    idInput.value = email;
+    showLoginForm();
+    if (existing) {
+      showLoginMessage({ error: '이미 가입된 이메일이에요. 로그인해 주세요.\n인증을 아직 안 했다면 아래 버튼으로 인증 메일을 다시 받을 수 있어요.', resend: true });
+      pwInput.focus();
+    } else if (session) {
+      showLoginMessage({ notice: '가입 완료! 로그인해 주세요 🎉' });
+      pwInput.focus();
+    } else {
+      // 이메일 인증이 켜져 있으면 토큰 없이 응답이 오고, 인증 메일이 발송됨
+      showLoginMessage({ notice: `${email} 로 인증 메일을 보냈어요.\n메일의 링크를 누르면 바로 로그인돼요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, resend: true });
+    }
   } catch(e) {
     registerError.textContent = e.message;
-    regEmailInput.classList.add('error');
-    setTimeout(() => { regEmailInput.classList.remove('error'); registerError.textContent = ''; }, 2500);
+    flashError(e.code === 'weak_password' ? regPwInput : regEmailInput);
   } finally {
     registerBtn.disabled = false;
   }
 }
+
+// 입력칸에 잠깐 빨간 테두리. 오류 문구는 다시 입력할 때까지 남겨 둠
+function flashError(input) {
+  input.classList.add('error');
+  setTimeout(() => input.classList.remove('error'), 1800);
+  input.focus();
+}
+
+// 로그인 화면 안내: error(빨간 글씨) / notice(초록 글씨), resend: '인증 메일 다시 보내기' 버튼 표시
+function showLoginMessage({ error = '', notice = '', resend = false } = {}) {
+  loginError.textContent = error;
+  loginNotice.textContent = notice;
+  resendBtn.style.display = resend ? '' : 'none';
+}
+
+let resendCooldown = null;
+resendBtn.addEventListener('click', async () => {
+  const email = idInput.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showLoginMessage({ error: '인증 메일을 받을 이메일을 위 칸에 입력해 주세요.', resend: true });
+    idInput.focus();
+    return;
+  }
+  resendBtn.disabled = true;
+  try {
+    await resendSignup(email);
+    showLoginMessage({ notice: `${email} 로 인증 메일을 다시 보냈어요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, resend: true });
+    // 메일 발송 한도에 걸리지 않도록 60초 동안은 다시 누르지 못하게 함
+    let left = 60;
+    resendBtn.textContent = `다시 보내기 (${left}초)`;
+    clearInterval(resendCooldown);
+    resendCooldown = setInterval(() => {
+      left--;
+      if (left > 0) { resendBtn.textContent = `다시 보내기 (${left}초)`; return; }
+      clearInterval(resendCooldown);
+      resendBtn.textContent = '인증 메일 다시 보내기';
+      resendBtn.disabled = false;
+    }, 1000);
+  } catch (e) {
+    showLoginMessage({ error: e.message, resend: true });
+    resendBtn.disabled = false;
+  }
+});
+
+// 다시 입력을 시작하면 오류 문구를 지움
+[idInput, pwInput].forEach(el => el.addEventListener('input', () => { loginError.textContent = ''; }));
+[regEmailInput, regNicknameInput, regPwInput].forEach(el => el.addEventListener('input', () => { registerError.textContent = ''; }));
 
 function showLoginForm() {
   loginFormEl.style.display = '';
@@ -511,18 +563,50 @@ trashBtn.addEventListener('click', () => {
 // ─── CONTEXT MENU ─────────────────────────────────────────
 document.addEventListener('click', () => { contextMenu.style.display = 'none'; });
 
-document.getElementById('ctx-export').addEventListener('click', () => {
-  if (ctxNoteId === currentNoteId) syncFromEditor();
-  const note = notes.find(n => n.id === ctxNoteId);
-  if (!note) return;
-  const blob = new Blob([toPlainMarkdown(note.content)], { type: 'text/plain;charset=utf-8' });
+// 파일 이름에 쓸 수 없는 글자를 바꿈
+function safeFileName(name) {
+  return (name || '제목 없음').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().slice(0, 100) || '제목 없음';
+}
+
+function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${note.title || '제목 없음'}.txt`;
+  a.download = filename;
+  // 문서에 붙여서 눌러야 비동기 작업 뒤에도 브라우저가 파일 이름을 지킴
+  a.style.display = 'none';
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
-  showToast('마크다운을 내보냈어요!');
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// 이미지가 없으면 .md 하나, 있으면 .md + images/ 폴더를 묶은 .zip으로 내려받음
+async function exportNote(note) {
+  const base = safeFileName(note.title);
+  const md = toPlainMarkdown(note.content || '');
+  try {
+    const { markdown, images, failed } = await (md.includes('note-image://')
+      ? (showToast('이미지를 모으는 중…'), prepareExport(md))
+      : Promise.resolve({ markdown: md, images: [], failed: 0 }));
+    if (!images.length) {
+      downloadBlob(new Blob([markdown], { type: 'text/markdown;charset=utf-8' }), `${base}.md`);
+    } else {
+      const zip = makeZip([{ name: `${base}.md`, data: new TextEncoder().encode(markdown) }, ...images]);
+      downloadBlob(new Blob([zip], { type: 'application/zip' }), `${base}.zip`);
+    }
+    showToast(failed ? `내보냈어요. 이미지 ${failed}개는 받지 못했어요.`
+      : images.length ? `이미지 ${images.length}개와 함께 zip으로 내보냈어요!` : '마크다운을 내보냈어요!');
+  } catch (e) {
+    console.error(e);
+    showToast('내보내기 오류: ' + e.message);
+  }
+}
+
+document.getElementById('ctx-export').addEventListener('click', () => {
+  if (ctxNoteId === currentNoteId) syncFromEditor();
+  const note = notes.find(n => n.id === ctxNoteId);
+  if (note) exportNote(note);
 });
 
 document.getElementById('ctx-delete').addEventListener('click', () => {
@@ -1417,5 +1501,7 @@ if (isAuthed()) {
   initApp();
 } else {
   loading.style.display = 'none';
+  // 만료된 인증 링크 등으로 돌아온 경우 안내
+  if (authRedirectError) showLoginMessage({ error: authRedirectError.message, resend: true });
   idInput.focus();
 }

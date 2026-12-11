@@ -124,6 +124,15 @@ html, body {
 [data-theme="light"] #register-btn:hover { background: #005FB8; color: #ffffff; }
 #login-error, #register-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); text-align: center; min-height: 18px; }
 #register-success { margin-top: 10px; font-size: 0.78rem; color: var(--success); text-align: center; min-height: 18px; }
+#login-notice { font-size: 0.78rem; color: var(--success); text-align: center; line-height: 1.5; }
+#login-notice:empty, #login-error:empty { display: none; }
+#login-error, #login-notice { line-height: 1.5; white-space: pre-line; }
+#resend-btn {
+  display: block; margin: 8px auto 0; padding: 4px 12px; border-radius: 4px; cursor: pointer;
+  border: 1px solid var(--border); background: transparent; color: var(--text-secondary); font: inherit; font-size: 0.75rem;
+}
+#resend-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-hover); }
+#resend-btn:disabled { opacity: 0.5; cursor: default; }
 
 /* 비밀번호 변경 창 */
 #pw-dialog {

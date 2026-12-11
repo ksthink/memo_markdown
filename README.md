@@ -147,6 +147,8 @@ memyo/
 ├── app.js                      # UI 로직: 테마·글꼴, 로그인 화면, 자동 로그아웃, 노트 목록, 에디터, TOC, 해시태그, 자동 저장, 비밀번호 변경, 단축키 (~1,060줄)
 ├── auth.js                     # Supabase Auth: 세션 저장, 로그인·가입 API 호출, 토큰 갱신, 로그아웃, 비밀번호 변경
 ├── db.js                       # notes 테이블 접근 (Supabase REST)
+├── storage.js                  # 노트 이미지: 업로드, 서명 주소, 정리, 내보내기용 이미지 모으기
+├── zip.js                      # 내보내기용 zip 만들기 (압축 없이 저장)
 ├── config.js                   # Supabase URL과 공개용(anon) 키
 ├── login-anim.js               # 로그인 화면 타이프라이터 문구 + 타이핑하는 고양이
 ├── 1.png / 2.png / 3.png       # 로그인 화면 고양이 이미지 (login-anim.js가 교체)

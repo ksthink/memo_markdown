@@ -11,7 +11,7 @@ globalThis.localStorage = {
   removeItem: k => { store.delete(k); },
   clear: () => store.clear(),
 };
-const loc = { hash: '', pathname: '/app/', search: '?v=1', reloads: 0, reload() { this.reloads++; } };
+const loc = { hash: '', origin: 'https://memyo.test', pathname: '/app/', search: '?v=1', reloads: 0, reload() { this.reloads++; } };
 globalThis.location = loc;
 const replaceCalls = [];
 globalThis.history = { replaceState: (...a) => { replaceCalls.push(a); loc.hash = ''; } };
@@ -113,13 +113,46 @@ test('redirect hash with explicit expires_at uses it', async () => {
 });
 test('redirect hash with only one token / unrelated / empty does nothing', async () => {
   let i = 0;
-  for (const h of ['#access_token=only', '#refresh_token=only', '#note-12', '', '#error=access_denied&error_description=x']) {
+  for (const h of ['#access_token=only', '#refresh_token=only', '#note-12', '']) {
     loc.hash = h;
     await import(`../auth.js?case=none${i++}`);
     assert.equal(store.has(SESSION_KEY), false, h);
     assert.equal(replaceCalls.length, 0, h);
     assert.equal(loc.hash, h);
   }
+});
+test('redirect hash with an expired link → authRedirectError in Korean, hash cleared, no session', async () => {
+  loc.hash = '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired';
+  const m = await import('../auth.js?case=expired');
+  assert.deepEqual(m.authRedirectError, { code: 'otp_expired', message: '인증 링크가 만료됐거나 이미 사용됐어요. 인증 메일을 다시 받아 주세요.' });
+  assert.equal(store.has(SESSION_KEY), false);
+  assert.deepEqual(replaceCalls, [[null, '', '/app/?v=1']]);
+});
+test('readAuthRedirect: errors in the query string too; query keeps other params on cleanup', () => {
+  assert.deepEqual(auth.readAuthRedirect('', '?error=access_denied&error_description=nope'),
+    { error: { code: 'access_denied', message: '인증하지 못했어요. 인증 메일을 다시 받아 주세요.' } });
+  assert.match(auth.readAuthRedirect('#error=server_error&error_description=boom', '').error.message, /boom/);
+  assert.equal(auth.readAuthRedirect('#note', '?v=1'), null);
+});
+test('signUp: sends redirect_to = current app url, reports pending confirmation', async () => {
+  queue(json(200, { id: 'u1', email: 'a@b.c', identities: [{ id: 'i1' }] }));
+  assert.deepEqual(await auth.signUp('a@b.c', 'pw1234', '닉'), { session: null, existing: false });
+  const c = calls[0];
+  assert.equal(c.url, AUTH + 'signup?redirect_to=' + encodeURIComponent('https://memyo.test/app/'));
+  assert.deepEqual(JSON.parse(c.opts.body), { email: 'a@b.c', password: 'pw1234', data: { nickname: '닉' } });
+});
+test('signUp: already-registered email (empty identities) → existing; with tokens → session', async () => {
+  queue(json(200, { id: 'u1', identities: [] }), json(200, { access_token: 'A', refresh_token: 'R', user: { identities: [{}] } }));
+  assert.deepEqual(await auth.signUp('a@b.c', 'pw1234', '닉'), { session: null, existing: true });
+  const r = await auth.signUp('a@b.c', 'pw1234', '닉');
+  assert.equal(r.existing, false); assert.equal(r.session.access_token, 'A');
+});
+test('resendSignup: POST resend type=signup with redirect_to; rate limit → Korean error', async () => {
+  queue(json(200, {}), json(429, { error_code: 'over_email_send_rate_limit' }));
+  await auth.resendSignup('a@b.c');
+  assert.equal(calls[0].url, AUTH + 'resend?redirect_to=' + encodeURIComponent('https://memyo.test/app/'));
+  assert.deepEqual(JSON.parse(calls[0].opts.body), { type: 'signup', email: 'a@b.c' });
+  await assert.rejects(auth.resendSignup('a@b.c'), { message: '메일 발송 한도를 넘었어요. 잠시 후 다시 시도해 주세요.' });
 });
 test('unrelated hash does not clobber an existing session', async () => {
   putSession(); const before = store.get(SESSION_KEY);
@@ -730,6 +763,54 @@ test('deleteImages: nothing to delete → no request; failure → error', async 
   assert.equal(calls.length, 0);
   queue(json(403, { message: 'denied' }));
   await assert.rejects(storage.deleteImages([P1]), /이미지를 지우지 못했어요\. \(403 denied\)/);
+});
+
+// ---------- 내보내기 (zip) ----------
+const zipMod = await import('../zip.js');
+test('crc32: known value', () => {
+  assert.equal(zipMod.crc32(new TextEncoder().encode('123456789')), 0xCBF43926);
+  assert.equal(zipMod.crc32(new Uint8Array()), 0);
+});
+test('makeZip: stored entries with UTF-8 names, readable central directory', () => {
+  const enc = new TextEncoder();
+  const files = [{ name: '한글 노트.md', data: enc.encode('# 안녕') }, { name: 'images/a.png', data: new Uint8Array([1, 2, 3]) }];
+  const z = zipMod.makeZip(files, new Date(2026, 11, 11, 10, 20, 30));
+  const v = new DataView(z.buffer);
+  assert.equal(v.getUint32(0, true), 0x04034b50);
+  assert.equal(v.getUint16(6, true), 0x0800);             // UTF-8 이름
+  const end = z.length - 22;
+  assert.equal(v.getUint32(end, true), 0x06054b50);
+  assert.equal(v.getUint16(end + 10, true), 2);
+  let p = v.getUint32(end + 16, true);
+  const names = [];
+  for (let i = 0; i < 2; i++) {
+    assert.equal(v.getUint32(p, true), 0x02014b50);
+    const len = v.getUint16(p + 28, true), off = v.getUint32(p + 42, true), size = v.getUint32(p + 20, true);
+    const name = new TextDecoder().decode(z.subarray(p + 46, p + 46 + len));
+    names.push(name);
+    const data = z.subarray(off + 30 + len, off + 30 + len + size);
+    assert.deepEqual([...data], [...files[i].data]);
+    assert.equal(v.getUint32(p + 16, true), zipMod.crc32(files[i].data));
+    p += 46 + len;
+  }
+  assert.deepEqual(names, ['한글 노트.md', 'images/a.png']);
+});
+test('prepareExport: images fetched via signed URLs, refs rewritten to images/…; failures counted', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  const md = `a ![x](note-image://${P1}) b ![y](note-image://${P2}) c ![x again](note-image://${P1})`;
+  queue(signResp(P1, P2),
+    () => new Response(new Uint8Array([9, 8, 7]), { status: 200 }),
+    empty(404));
+  const r = await storage.prepareExport(md);
+  const n1 = P1.split('/')[1];
+  assert.equal(r.markdown, `a ![x](images/${n1}) b ![y](note-image://${P2}) c ![x again](images/${n1})`);
+  assert.deepEqual(r.images.map(i => [i.name, [...i.data]]), [[`images/${n1}`, [9, 8, 7]]]);
+  assert.equal(r.failed, 1);
+  assert.match(calls[1].url, /\/object\/sign\/note-images\/.*token=S-/);
+});
+test('prepareExport: no images → no requests', async () => {
+  assert.deepEqual(await storage.prepareExport('plain'), { markdown: 'plain', images: [], failed: 0 });
+  assert.equal(calls.length, 0);
 });
 
 // ---------- editor bundle ----------

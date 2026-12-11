@@ -179,3 +179,30 @@ export async function deleteImages(paths) {
   own.forEach(p => signedCache.delete(p));
   return own.length;
 }
+
+// ─── 내보내기 ───
+
+// 본문의 이미지를 내려받아, 마크다운의 이미지 주소를 zip 안의 상대 경로(images/파일명)로 바꿈
+// 받지 못한 이미지는 원래 참조를 그대로 두고 failed로 셈
+export async function prepareExport(md) {
+  const refs = findImageRefs(md);
+  if (!refs.length) return { markdown: md || '', images: [], failed: 0 };
+  const urls = await signImagePaths(refs);
+  const images = [];
+  let markdown = md, failed = 0;
+  for (const path of refs) {
+    const name = 'images/' + path.split('/').pop();
+    try {
+      const url = urls.get(path);
+      if (!url) throw new Error('no url');
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(String(res.status));
+      images.push({ name, data: new Uint8Array(await res.arrayBuffer()) });
+      markdown = markdown.split(IMAGE_REF_PREFIX + path).join(name);
+    } catch (e) {
+      console.error('이미지 내보내기 실패', path, e);
+      failed++;
+    }
+  }
+  return { markdown, images, failed };
+}

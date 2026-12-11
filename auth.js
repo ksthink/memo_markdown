@@ -18,17 +18,63 @@ export function setSession(data) {
 export function clearSession() { localStorage.removeItem(SESSION_KEY); }
 
 // 이메일 인증 링크를 누르고 돌아온 경우: 주소의 #access_token=... 을 세션으로 저장
+// 링크가 만료됐거나 이미 쓴 경우에는 #error=...&error_code=otp_expired 로 돌아옴 → 안내 문구로 바꿔 둠
+export let authRedirectError = null; // { code, message } | null
+
+const REDIRECT_ERRORS = {
+  otp_expired: '인증 링크가 만료됐거나 이미 사용됐어요. 인증 메일을 다시 받아 주세요.',
+  access_denied: '인증하지 못했어요. 인증 메일을 다시 받아 주세요.',
+};
+
+export function readAuthRedirect(hash, search) {
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  const q = new URLSearchParams(search.replace(/^\?/, ''));
+  const get = k => p.get(k) ?? q.get(k);
+  if (p.get('access_token') && p.get('refresh_token')) {
+    return { session: {
+      access_token: p.get('access_token'),
+      refresh_token: p.get('refresh_token'),
+      expires_at: Number(p.get('expires_at')) || 0,
+      expires_in: Number(p.get('expires_in')) || 0,
+    } };
+  }
+  if (get('error') || get('error_code')) {
+    const code = get('error_code') || get('error');
+    return { error: { code, message: REDIRECT_ERRORS[code] || REDIRECT_ERRORS[get('error')] || `인증하지 못했어요. (${get('error_description') || code})` } };
+  }
+  return null;
+}
+
 (function consumeAuthRedirect() {
-  const p = new URLSearchParams(location.hash.slice(1));
-  if (!p.get('access_token') || !p.get('refresh_token')) return;
-  setSession({
-    access_token: p.get('access_token'),
-    refresh_token: p.get('refresh_token'),
-    expires_at: Number(p.get('expires_at')) || 0,
-    expires_in: Number(p.get('expires_in')) || 0,
-  });
-  history.replaceState(null, '', location.pathname + location.search);
+  const r = readAuthRedirect(location.hash, location.search);
+  if (!r) return;
+  if (r.session) setSession(r.session);
+  if (r.error) authRedirectError = r.error;
+  // 주소창에서 토큰·오류 정보를 지움 (다른 쿼리는 유지)
+  const q = new URLSearchParams(location.search);
+  ['error', 'error_code', 'error_description'].forEach(k => q.delete(k));
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
 })();
+
+// 인증 메일의 링크가 돌아올 주소: 지금 열려 있는 앱 주소
+// (Supabase의 Authentication → URL Configuration → Redirect URLs에 없으면 Site URL로 돌아감)
+export function appUrl() { return location.origin + location.pathname; }
+
+// 가입. 이메일 인증이 켜져 있으면 토큰 없이 사용자 정보만 옴.
+// 이미 인증까지 마친 이메일로 다시 가입하면 Supabase는 오류 대신 identities가 빈 가짜 응답을 줌 → existing으로 알려줌
+export async function signUp(email, password, nickname) {
+  const data = await authFetch(`signup?redirect_to=${encodeURIComponent(appUrl())}`, { email, password, data: { nickname } });
+  const user = data.user || data;
+  return {
+    session: data.access_token ? data : null,
+    existing: Array.isArray(user.identities) && user.identities.length === 0,
+  };
+}
+
+// 가입 인증 메일 다시 보내기
+export async function resendSignup(email) {
+  await authFetch(`resend?redirect_to=${encodeURIComponent(appUrl())}`, { type: 'signup', email });
+}
 
 export function isAuthed() { return !!getSession()?.refresh_token; }
 
