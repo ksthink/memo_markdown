@@ -124,7 +124,7 @@ html, body {
 [data-theme="light"] #register-btn:hover { background: #005FB8; color: #ffffff; }
 #login-error, #register-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); text-align: center; min-height: 18px; }
 #register-success { margin-top: 10px; font-size: 0.78rem; color: var(--success); text-align: center; min-height: 18px; }
-#login-notice { font-size: 0.78rem; color: var(--success); text-align: center; line-height: 1.5; }
+#login-notice { margin-top: 10px; font-size: 0.78rem; color: var(--success); text-align: center; line-height: 1.5; }
 #login-notice:empty, #login-error:empty { display: none; }
 #login-error, #login-notice { line-height: 1.5; white-space: pre-line; }
 #resend-btn {
