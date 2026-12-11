@@ -250,6 +250,25 @@
   <span id="theme-icon">D</span>
 </button>
 
+<!-- 저장 충돌: 남길 쪽 카드를 누름 -->
+<dialog id="conflict-dialog" aria-labelledby="conflict-title">
+  <h3 id="conflict-title">다른 기기에서도 수정됐어요</h3>
+  <div class="conflict-cards">
+    <button type="button" class="conflict-card" id="conflict-mine">
+      <span class="conflict-tag">이 기기</span>
+      <span class="conflict-snippet"></span>
+      <span class="conflict-meta"></span>
+    </button>
+    <button type="button" class="conflict-card" id="conflict-theirs">
+      <span class="conflict-tag">다른 기기</span>
+      <span class="conflict-snippet"></span>
+      <span class="conflict-meta"></span>
+    </button>
+  </div>
+  <button type="button" class="conflict-both" id="conflict-both">둘 다 남기기</button>
+  <p class="conflict-error" id="conflict-error" role="alert"></p>
+</dialog>
+
 <!-- 비밀번호 변경 -->
 <dialog id="pw-dialog" aria-labelledby="pw-dialog-title">
   <form id="pw-form">

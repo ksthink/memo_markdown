@@ -149,6 +149,7 @@ memyo/
 ├── db.js                       # notes 테이블 접근 (Supabase REST)
 ├── storage.js                  # 노트 이미지: 업로드, 서명 주소, 정리, 내보내기용 이미지 모으기
 ├── zip.js                      # 내보내기용 zip 만들기 (압축 없이 저장)
+├── conflict.js                 # 저장 충돌 선택창 도우미 (기기 이름, 사본 제목, 차이 미리보기)
 ├── config.js                   # Supabase URL과 공개용(anon) 키
 ├── login-anim.js               # 로그인 화면 타이프라이터 문구 + 타이핑하는 고양이
 ├── 1.png / 2.png / 3.png       # 로그인 화면 고양이 이미지 (login-anim.js가 교체)

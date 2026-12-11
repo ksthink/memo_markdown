@@ -855,6 +855,39 @@ test('findOrphanImages: unreferenced and older than the grace period only', () =
   assert.deepEqual(storage.findOrphanImages(objs, [`![a](note-image://${P1})`], now), [P2]);
 });
 
+// ---------- 저장 충돌 선택창 도우미 ----------
+const conflict = await import('../conflict.js');
+test('deviceLabel: common platforms', () => {
+  const L = conflict.deviceLabel;
+  assert.equal(L('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148'), 'iPhone');
+  assert.equal(L('Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)'), 'iPad');
+  assert.equal(L('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit Mobile/15E148'), 'iPad');
+  assert.equal(L('Mozilla/5.0 (Linux; Android 14; SM-S918N) Mobile Safari'), 'Android 폰');
+  assert.equal(L('Mozilla/5.0 (Linux; Android 14; SM-X710) Safari'), 'Android 태블릿');
+  assert.equal(L('Mozilla/5.0 (Windows NT 10.0; Win64; x64)'), 'Windows');
+  assert.equal(L('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'), 'Mac');
+  assert.equal(L('Mozilla/5.0 (X11; CrOS x86_64 14541.0.0)'), 'Chromebook');
+  assert.equal(L('Mozilla/5.0 (X11; Linux x86_64)'), 'Linux');
+  assert.equal(L(''), '다른 기기');
+});
+test('conflictCopyTitle: title + time + device', () => {
+  assert.equal(conflict.conflictCopyTitle('회의 메모', new Date(2026, 11, 11, 14, 5), 'Windows NT'), '회의 메모 (충돌 12/11 14:05 · Windows)');
+  assert.equal(conflict.conflictCopyTitle('', new Date(2026, 0, 2, 9, 0), ''), '제목 없음 (충돌 1/2 09:00 · 다른 기기)');
+});
+test('plainText: images, links, markup, <br /> removed', () => {
+  assert.equal(conflict.plainText('# 제목\n\n**굵게** [링크](https://x.y) ![a](note-image://p)<br />끝'), '제목 굵게 링크 [이미지] 끝');
+});
+test('diffSnippets: starts near the first difference; marks identical text', () => {
+  const base = '가'.repeat(100);
+  const r = conflict.diffSnippets(base + ' 회의는 3시', base + ' 점심은 12시', 30);
+  assert.ok(r.mine.startsWith('…') && r.mine.includes('회의는 3시'), r.mine);
+  assert.ok(r.theirs.includes('점심은 12시'), r.theirs);
+  assert.equal(r.same, false);
+  const same = conflict.diffSnippets('같은 글', '같은 글');
+  assert.deepEqual(same, { mine: '같은 글', theirs: '같은 글', same: true });
+  assert.equal(conflict.diffSnippets('', 'x').mine, '(내용 없음)');
+});
+
 // ---------- editor bundle ----------
 // milkdown-crepe.bundle.js는 vendor/milkdown-crepe.patched.js(한글 IME 수정이 들어간 원본)를
 // 압축한 결과물이어야 함. npm 패키지에서 새로 빌드하면 이 수정이 빠지므로 여기서 막음.
