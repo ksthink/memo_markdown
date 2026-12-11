@@ -672,3 +672,18 @@ test('uploadImage: server errors become readable messages', async () => {
   queue(json(403, { message: 'new row violates row-level security policy' }));
   await assert.rejects(storage.uploadImage(img()), /올리지 못했어요. \(403/);
 });
+
+// ---------- editor bundle ----------
+// milkdown-crepe.bundle.js는 vendor/milkdown-crepe.patched.js(한글 IME 수정이 들어간 원본)를
+// 압축한 결과물이어야 함. npm 패키지에서 새로 빌드하면 이 수정이 빠지므로 여기서 막음.
+test('editor bundle: minified, built from the patched source, exports what app.js imports', async () => {
+  const { readFile, stat } = await import('node:fs/promises');
+  const src = await readFile(new URL('../milkdown-crepe.bundle.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('__milkdownKoreanComposing'), 'Korean IME slash-menu patch is present');
+  assert.ok(src.includes('compositionupdate'), 'IME composition listener is present');
+  assert.match(src, /export\s*\{[^}]*\bas Crepe\b/);
+  assert.match(src, /export\s*\{[^}]*\bas replaceAll\b/);
+  assert.match(src, /export\s*\{[^}]*\bas editorViewCtx\b/);
+  const size = (await stat(new URL('../milkdown-crepe.bundle.js', import.meta.url))).size;
+  assert.ok(size < 3_500_000, `bundle should be minified (got ${size} bytes)`);
+});

@@ -151,7 +151,8 @@ memyo/
 ├── login-anim.js               # 로그인 화면 타이프라이터 문구 + 타이핑하는 고양이
 ├── 1.png / 2.png / 3.png       # 로그인 화면 고양이 이미지 (login-anim.js가 교체)
 ├── setting.svg                 # 설정(톱니바퀴) 아이콘
-├── milkdown-crepe.bundle.js    # Milkdown Crepe + replaceAll + editorViewCtx 번들 (esbuild 출력)
+├── milkdown-crepe.bundle.js    # 배포용 에디터 번들 (압축본, `npm run bundle` 출력)
+├── vendor/milkdown-crepe.patched.js # 한글 IME 패치가 들어간 번들 원본 (배포 제외)
 ├── milkdown-common.css         # Milkdown 에디터 공통 테마 CSS (~2000줄)
 ├── milkdown-frame-dark.css     # Milkdown 다크/라이트 모드 CSS 변수 오버라이드
 ├── build-entry.js              # esbuild 엔트리 포인트 (3줄)
@@ -211,17 +212,15 @@ npm install
 
 ### 2단계: JS 번들 빌드
 
-Milkdown 라이브러리를 단일 ES Module JS 파일로 번들링합니다:
+배포용 번들은 한글 IME 패치가 들어간 원본(`vendor/milkdown-crepe.patched.js`)을 압축해서 만듭니다:
 
 ```bash
-npx esbuild build-entry.js \
-  --bundle \
-  --format=esm \
-  --outfile=milkdown-crepe.bundle.js
+npm run bundle
 ```
 
-> 출력: `milkdown-crepe.bundle.js` (~5MB) — `npm run bundle`로도 실행할 수 있습니다.  
-> ⚠️ 이미 빌드된 번들이 포함되어 있으므로, 수정하지 않았다면 이 단계는 건너뛸 수 있습니다.
+> 출력: `milkdown-crepe.bundle.js` (~2.7MB, gzip ~0.9MB)  
+> ⚠️ 이미 빌드된 번들이 포함되어 있으므로, 수정하지 않았다면 이 단계는 건너뛸 수 있습니다.  
+> ⚠️ `npm run bundle:upstream`은 npm 패키지로 원본을 새로 만들지만 **한글 슬래시 메뉴 패치가 사라집니다.** Milkdown을 올릴 때만 쓰고, 패치를 다시 적용한 뒤 `npm run bundle`을 실행하세요.
 
 ### 3단계: Supabase 설정
 
