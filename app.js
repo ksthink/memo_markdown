@@ -708,6 +708,8 @@ async function initEditor() {
     defaultValue: '',
     features: { placeholder: false }, // 빈 줄의 'Please enter...' 안내 문구 대신 굵은 커서만 보여 줌
     featureConfigs: {
+      // 편집기 자체의 회색 가상 커서는 끄고, 직접 그리는 굵은 커서(#custom-caret)만 보여 줌
+      cursor: { virtual: false },
       'block-edit': {
         textGroup: {
           label: '텍스트',
