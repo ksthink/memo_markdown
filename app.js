@@ -706,6 +706,7 @@ async function initEditor() {
   crepe = new Crepe({
     root: document.getElementById('milkdown-editor'),
     defaultValue: '',
+    features: { placeholder: false }, // 빈 줄의 'Please enter...' 안내 문구 대신 굵은 커서만 보여 줌
     featureConfigs: {
       'block-edit': {
         textGroup: {
@@ -1729,13 +1730,31 @@ function updateCustomCaret() {
     return;
   }
   const range = sel.getRangeAt(0);
-  const rect = range.getClientRects()[0] || range.getBoundingClientRect();
+  let rect = range.getClientRects()[0] || range.getBoundingClientRect();
+  if (!rect || rect.height === 0) rect = emptyLineCaretRect(sel);
   const wrapRect = editorWrapEl.getBoundingClientRect();
   if (!rect || rect.height === 0) { customCaret.style.display = 'none'; return; }
   customCaret.style.display = 'block';
   customCaret.style.left = (rect.left - wrapRect.left) + 'px';
   customCaret.style.top = (rect.top - wrapRect.top) + 'px';
   customCaret.style.height = rect.height + 'px';
+}
+
+// 빈 줄에서는 선택 영역의 크기가 0이라 줄(문단) 자체의 위치로 커서를 그림
+function emptyLineCaretRect(sel) {
+  const node = sel.anchorNode;
+  const el = node.nodeType === 1 ? node : node.parentElement;
+  if (!el) return null;
+  const br = el.childNodes[sel.anchorOffset];
+  if (br?.nodeName === 'BR') {
+    const r = br.getBoundingClientRect();
+    if (r.height) return r;
+  }
+  const r = el.getBoundingClientRect();
+  const cs = getComputedStyle(el);
+  const lineHeight = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+  const top = r.top + parseFloat(cs.paddingTop || 0);
+  return { left: r.left + parseFloat(cs.paddingLeft || 0), top, height: Math.min(lineHeight, r.height || lineHeight) };
 }
 
 document.addEventListener('selectionchange', updateCustomCaret);

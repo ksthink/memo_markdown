@@ -638,7 +638,7 @@ html, body {
 #milkdown-editor .cm-editor .cm-cursor { border-left-color: #f0c040 !important; border-left-width: 4px !important; }
 @keyframes blink-caret { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
 #custom-caret {
-  position: absolute; width: 3px; height: 1.2em;
+  position: absolute; width: 4px; height: 1.2em;
   background: #f0c040; pointer-events: none;
   z-index: 50; border-radius: 1px;
   animation: blink-caret 1s step-end infinite;
