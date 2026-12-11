@@ -133,6 +133,13 @@ html, body {
 }
 #resend-btn:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-hover); }
 #resend-btn:disabled { opacity: 0.5; cursor: default; }
+#forgot-btn {
+  display: block; margin: 10px auto 0; padding: 0; border: none; background: none; cursor: pointer;
+  color: var(--text-muted); font: inherit; font-size: 0.72rem; text-decoration: underline;
+}
+#forgot-btn:hover:not(:disabled) { color: var(--text-primary); }
+#forgot-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+#pw-dialog .pw-hint { margin-top: 6px; font-size: 0.75rem; color: var(--text-secondary); }
 
 /* 비밀번호 변경 창 */
 #pw-dialog {

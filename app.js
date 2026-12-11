@@ -1,7 +1,7 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
-import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword, signUp, resendSignup, authRedirectError } from './auth.js';
+import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
-import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport } from './storage.js';
+import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport, listMyImages, findOrphanImages } from './storage.js';
 import { makeZip } from './zip.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
@@ -215,7 +215,22 @@ function showLoginMessage({ error = '', notice = '', resend = false } = {}) {
   resendBtn.style.display = resend ? '' : 'none';
 }
 
-let resendCooldown = null;
+// 메일 발송 한도에 걸리지 않도록 버튼을 잠시 잠금
+function cooldown(btn, label, seconds = 60) {
+  let left = seconds;
+  btn.disabled = true;
+  btn.textContent = `${label} (${left}초)`;
+  clearInterval(btn._cooldown);
+  btn._cooldown = setInterval(() => {
+    left--;
+    if (left > 0) { btn.textContent = `${label} (${left}초)`; return; }
+    clearInterval(btn._cooldown);
+    btn.textContent = btn.dataset.label;
+    btn.disabled = false;
+  }, 1000);
+}
+resendBtn.dataset.label = resendBtn.textContent;
+
 resendBtn.addEventListener('click', async () => {
   const email = idInput.value.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -227,20 +242,31 @@ resendBtn.addEventListener('click', async () => {
   try {
     await resendSignup(email);
     showLoginMessage({ notice: `${email} 로 인증 메일을 다시 보냈어요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, resend: true });
-    // 메일 발송 한도에 걸리지 않도록 60초 동안은 다시 누르지 못하게 함
-    let left = 60;
-    resendBtn.textContent = `다시 보내기 (${left}초)`;
-    clearInterval(resendCooldown);
-    resendCooldown = setInterval(() => {
-      left--;
-      if (left > 0) { resendBtn.textContent = `다시 보내기 (${left}초)`; return; }
-      clearInterval(resendCooldown);
-      resendBtn.textContent = '인증 메일 다시 보내기';
-      resendBtn.disabled = false;
-    }, 1000);
+    cooldown(resendBtn, '다시 보내기');
   } catch (e) {
     showLoginMessage({ error: e.message, resend: true });
     resendBtn.disabled = false;
+  }
+});
+
+// 비밀번호 찾기: 이메일 칸에 적힌 주소로 재설정 메일을 보냄
+const forgotBtn = document.getElementById('forgot-btn');
+forgotBtn.dataset.label = forgotBtn.textContent;
+forgotBtn.addEventListener('click', async () => {
+  const email = idInput.value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showLoginMessage({ error: '비밀번호를 재설정할 이메일을 위 칸에 입력해 주세요.' });
+    idInput.focus();
+    return;
+  }
+  forgotBtn.disabled = true;
+  try {
+    await requestPasswordReset(email);
+    showLoginMessage({ notice: `${email} 로 비밀번호 재설정 메일을 보냈어요.\n메일의 링크를 누르면 새 비밀번호를 정할 수 있어요.\n(가입된 이메일일 때만 메일이 가요)` });
+    cooldown(forgotBtn, '재설정 메일 다시 보내기');
+  } catch (e) {
+    showLoginMessage({ error: e.message });
+    forgotBtn.disabled = false;
   }
 });
 
@@ -1240,6 +1266,21 @@ async function emptyTrash() {
   await purgeNotes(trash.map(n => n.id));
 }
 
+// 본문에서 지운 이미지는 파일이 남으므로, 앱을 열 때 일주일에 한 번 조용히 정리
+// (allNotes: 방금 서버에서 받은 전체 노트, 휴지통 포함)
+const IMAGE_CLEANUP_DAYS = 7;
+async function cleanupOrphanImages(allNotes) {
+  const key = `md_img_cleanup_${currentUserId()}`;
+  if (Date.now() - Number(localStorage.getItem(key) || 0) < IMAGE_CLEANUP_DAYS * 86400000) return;
+  try {
+    const orphans = findOrphanImages(await listMyImages(), allNotes.map(n => n.content || ''));
+    if (orphans.length) await deleteImages(orphans);
+    localStorage.setItem(key, String(Date.now()));
+  } catch (e) {
+    console.error('이미지 정리 실패', e);
+  }
+}
+
 // 휴지통에서 기간이 지난 노트는 앱을 열 때 조용히 정리
 function purgeExpiredTrash() {
   const expired = trash.filter(n => Date.now() - new Date(n.deleted_at) > TRASH_DAYS * 86400000).map(n => n.id);
@@ -1374,12 +1415,27 @@ const pwNew2    = document.getElementById('pw-new2');
 const pwError   = document.getElementById('pw-error');
 const pwSubmit  = document.getElementById('pw-submit');
 
+const pwTitle   = document.getElementById('pw-dialog-title');
+const pwHint    = document.getElementById('pw-hint');
+let pwResetMode = false; // 재설정 메일의 링크로 들어온 경우: 현재 비밀번호 없이 새 비밀번호만 정함
+
+function openPwDialog({ reset = false } = {}) {
+  pwResetMode = reset;
+  pwForm.reset();
+  pwError.textContent = '';
+  pwTitle.textContent = reset ? '새 비밀번호 설정' : '비밀번호 변경';
+  pwHint.style.display = reset ? '' : 'none';
+  pwCurrent.style.display = reset ? 'none' : '';
+  pwCurrent.required = !reset;
+  pwSubmit.textContent = reset ? '저장' : '변경';
+  pwDialog.showModal();
+  (reset ? pwNew : pwCurrent).focus();
+}
+
 document.getElementById('change-pw-btn').addEventListener('click', () => {
   fontMenu.classList.remove('open');
   fontMenu.setAttribute('aria-hidden', 'true');
-  pwForm.reset();
-  pwError.textContent = '';
-  pwDialog.showModal();
+  openPwDialog();
 });
 document.getElementById('pw-cancel').addEventListener('click', () => pwDialog.close());
 
@@ -1388,13 +1444,15 @@ pwForm.addEventListener('submit', async e => {
   pwError.textContent = '';
   if (pwNew.value.length < 6) { pwError.textContent = '새 비밀번호는 6자 이상이어야 해요.'; pwNew.focus(); return; }
   if (pwNew.value !== pwNew2.value) { pwError.textContent = '새 비밀번호가 서로 달라요.'; pwNew2.focus(); return; }
-  if (pwNew.value === pwCurrent.value) { pwError.textContent = '새 비밀번호가 현재 비밀번호와 같아요.'; pwNew.focus(); return; }
+  if (!pwResetMode && pwNew.value === pwCurrent.value) { pwError.textContent = '새 비밀번호가 현재 비밀번호와 같아요.'; pwNew.focus(); return; }
   pwSubmit.disabled = true;
   try {
-    await changePassword(pwCurrent.value, pwNew.value);
+    if (pwResetMode) await setNewPassword(pwNew.value);
+    else await changePassword(pwCurrent.value, pwNew.value);
     pwDialog.close();
     pwForm.reset();
-    showToast('비밀번호를 변경했어요.');
+    showToast(pwResetMode ? '새 비밀번호를 저장했어요.' : '비밀번호를 변경했어요.');
+    pwResetMode = false;
   } catch (err) {
     pwError.textContent = err.message;
   } finally {
@@ -1457,6 +1515,7 @@ async function initApp() {
     trash = all.filter(n => n.deleted_at);
     renderNoteList();
     purgeExpiredTrash();
+    cleanupOrphanImages(all);
     if (notes.length > 0) selectNote(notes[0].id);
   } catch(e) {
     console.error(e);
@@ -1499,6 +1558,8 @@ if (isAuthed()) {
   resetIdleTimer();
   loginScreen.style.display = 'none';
   initApp();
+  // 비밀번호 재설정 메일의 링크로 들어온 경우 바로 새 비밀번호를 정하게 함
+  if (authRedirectType === 'recovery') openPwDialog({ reset: true });
 } else {
   loading.style.display = 'none';
   // 만료된 인증 링크 등으로 돌아온 경우 안내

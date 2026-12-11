@@ -206,3 +206,33 @@ export async function prepareExport(md) {
   }
   return { markdown, images, failed };
 }
+
+// ─── 쓰이지 않는 이미지 정리 ───
+
+// 내 폴더의 이미지 목록: [{ path, createdAt(ms) }]
+export async function listMyImages() {
+  const userId = currentUserId();
+  if (!userId) return [];
+  const out = [];
+  for (let offset = 0; ; offset += 1000) {
+    const res = await storageFetch(`object/list/${IMAGE_BUCKET}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: userId, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
+    });
+    if (!res.ok) throw new Error(`이미지 목록을 받지 못했어요. (${res.status} ${await errorMessage(res)})`);
+    const items = await res.json();
+    for (const it of items) {
+      if (!it.id) continue; // 폴더 항목
+      out.push({ path: `${userId}/${it.name}`, createdAt: Date.parse(it.created_at) || 0 });
+    }
+    if (items.length < 1000) return out;
+  }
+}
+
+// 어느 노트(휴지통 포함)에서도 쓰지 않고, 올린 지 graceMs가 지난 이미지 경로
+// (막 올렸는데 아직 저장 전이거나 다른 기기에서 편집 중인 이미지를 지우지 않도록 여유를 둠)
+export function findOrphanImages(objects, contents, now = Date.now(), graceMs = 3 * 24 * 60 * 60 * 1000) {
+  const used = new Set(contents.flatMap(findImageRefs));
+  return objects.filter(o => !used.has(o.path) && now - o.createdAt > graceMs).map(o => o.path);
+}

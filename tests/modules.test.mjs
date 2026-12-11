@@ -154,6 +154,26 @@ test('resendSignup: POST resend type=signup with redirect_to; rate limit → Kor
   assert.deepEqual(JSON.parse(calls[0].opts.body), { type: 'signup', email: 'a@b.c' });
   await assert.rejects(auth.resendSignup('a@b.c'), { message: '메일 발송 한도를 넘었어요. 잠시 후 다시 시도해 주세요.' });
 });
+test('redirect hash from a password reset link → session + authRedirectType recovery', async () => {
+  loc.hash = '#access_token=RAT&refresh_token=RRT&expires_in=3600&token_type=bearer&type=recovery';
+  const m = await import('../auth.js?case=recovery');
+  assert.equal(m.authRedirectType, 'recovery');
+  assert.equal(stored().access_token, 'RAT');
+});
+test('requestPasswordReset: POST recover with redirect_to', async () => {
+  queue(json(200, {}));
+  await auth.requestPasswordReset('a@b.c');
+  assert.equal(calls[0].url, AUTH + 'recover?redirect_to=' + encodeURIComponent('https://memyo.test/app/'));
+  assert.deepEqual(JSON.parse(calls[0].opts.body), { email: 'a@b.c' });
+});
+test('setNewPassword: PUT user with only the new password and the session token', async () => {
+  putSession(); queue(json(200, { id: 'u' }), json(422, { error_code: 'same_password' }));
+  await auth.setNewPassword('newpass1');
+  assert.equal(calls[0].url, AUTH + 'user'); assert.equal(calls[0].opts.method, 'PUT');
+  assert.equal(hdr(calls[0], 'Authorization'), 'Bearer AT1');
+  assert.deepEqual(JSON.parse(calls[0].opts.body), { password: 'newpass1' });
+  await assert.rejects(auth.setNewPassword('newpass1'), { message: '새 비밀번호가 현재 비밀번호와 같아요.' });
+});
 test('unrelated hash does not clobber an existing session', async () => {
   putSession(); const before = store.get(SESSION_KEY);
   loc.hash = '#access_token=only';
@@ -811,6 +831,28 @@ test('prepareExport: images fetched via signed URLs, refs rewritten to images/�
 test('prepareExport: no images → no requests', async () => {
   assert.deepEqual(await storage.prepareExport('plain'), { markdown: 'plain', images: [], failed: 0 });
   assert.equal(calls.length, 0);
+});
+
+// ---------- 쓰이지 않는 이미지 정리 ----------
+test('listMyImages: lists own folder, skips folder entries, pages by 1000', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  const page1 = Array.from({ length: 1000 }, (_, i) => ({ id: 'i' + i, name: `f${i}.png`, created_at: '2026-01-01T00:00:00Z' }));
+  queue(json(200, page1), json(200, [{ id: null, name: 'sub' }, { id: 'x', name: 'last.png', created_at: '2026-02-01T00:00:00Z' }]));
+  const r = await storage.listMyImages();
+  assert.equal(r.length, 1001);
+  assert.deepEqual(r[1000], { path: `${U}/last.png`, createdAt: Date.parse('2026-02-01T00:00:00Z') });
+  assert.equal(calls[0].url, STORAGE + 'object/list/note-images'); assert.equal(calls[0].opts.method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0].opts.body), { prefix: U, limit: 1000, offset: 0, sortBy: { column: 'name', order: 'asc' } });
+  assert.equal(JSON.parse(calls[1].opts.body).offset, 1000);
+});
+test('findOrphanImages: unreferenced and older than the grace period only', () => {
+  const day = 86400000, now = 100 * day;
+  const objs = [
+    { path: P1, createdAt: now - 10 * day },   // 본문에서 씀 → 남김
+    { path: P2, createdAt: now - 10 * day },   // 안 씀, 오래됨 → 정리
+    { path: `${U}/44444444-4444-4444-8444-444444444444.png`, createdAt: now - 1 * day }, // 안 쓰지만 최근 → 남김
+  ];
+  assert.deepEqual(storage.findOrphanImages(objs, [`![a](note-image://${P1})`], now), [P2]);
 });
 
 // ---------- editor bundle ----------

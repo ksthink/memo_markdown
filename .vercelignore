@@ -3,3 +3,4 @@ build-entry.js
 tests/
 NATIVE_PLAN.md
 vendor/
+email-templates/

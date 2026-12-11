@@ -20,6 +20,7 @@ export function clearSession() { localStorage.removeItem(SESSION_KEY); }
 // 이메일 인증 링크를 누르고 돌아온 경우: 주소의 #access_token=... 을 세션으로 저장
 // 링크가 만료됐거나 이미 쓴 경우에는 #error=...&error_code=otp_expired 로 돌아옴 → 안내 문구로 바꿔 둠
 export let authRedirectError = null; // { code, message } | null
+export let authRedirectType = null;  // 'signup' | 'recovery' 등 — recovery면 새 비밀번호를 정하게 함
 
 const REDIRECT_ERRORS = {
   otp_expired: '인증 링크가 만료됐거나 이미 사용됐어요. 인증 메일을 다시 받아 주세요.',
@@ -31,7 +32,7 @@ export function readAuthRedirect(hash, search) {
   const q = new URLSearchParams(search.replace(/^\?/, ''));
   const get = k => p.get(k) ?? q.get(k);
   if (p.get('access_token') && p.get('refresh_token')) {
-    return { session: {
+    return { type: p.get('type'), session: {
       access_token: p.get('access_token'),
       refresh_token: p.get('refresh_token'),
       expires_at: Number(p.get('expires_at')) || 0,
@@ -48,7 +49,7 @@ export function readAuthRedirect(hash, search) {
 (function consumeAuthRedirect() {
   const r = readAuthRedirect(location.hash, location.search);
   if (!r) return;
-  if (r.session) setSession(r.session);
+  if (r.session) { setSession(r.session); authRedirectType = r.type || null; }
   if (r.error) authRedirectError = r.error;
   // 주소창에서 토큰·오류 정보를 지움 (다른 쿼리는 유지)
   const q = new URLSearchParams(location.search);
@@ -69,6 +70,16 @@ export async function signUp(email, password, nickname) {
     session: data.access_token ? data : null,
     existing: Array.isArray(user.identities) && user.identities.length === 0,
   };
+}
+
+// 비밀번호 재설정 메일 보내기. 가입하지 않은 이메일이어도 Supabase는 성공으로 응답함(가입 여부를 드러내지 않음)
+export async function requestPasswordReset(email) {
+  await authFetch(`recover?redirect_to=${encodeURIComponent(appUrl())}`, { email });
+}
+
+// 재설정 메일의 링크로 로그인한 상태에서 새 비밀번호 저장
+export async function setNewPassword(password) {
+  await authFetch('user', { password }, await getAccessToken(), 'PUT');
 }
 
 // 가입 인증 메일 다시 보내기
