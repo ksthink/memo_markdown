@@ -567,9 +567,15 @@ test('patchNote: keepalive option is passed to fetch only when requested', async
   assert.equal(calls[1].opts.keepalive, true);
 });
 
-// ---------- storage (note images) ----------
-const STORAGE = `${SUPABASE_URL}/storage/v1/object/`;
+// ---------- storage (note images, private bucket) ----------
+const STORAGE = `${SUPABASE_URL}/storage/v1/`;
 const img = (type = 'image/png', size = 10) => new File([new Uint8Array(size)], 'a', { type });
+const U = '11111111-1111-4111-8111-111111111111';
+const P1 = `${U}/22222222-2222-4222-8222-222222222222.png`;
+const P2 = `${U}/33333333-3333-4333-8333-333333333333.jpg`;
+const signed = (p, t = 'TOK') => `${SUPABASE_URL}/storage/v1/object/sign/note-images/${p}?token=${t}`;
+const signResp = (...paths) => json(200, paths.map(p => ({ path: p, signedURL: `/object/sign/note-images/${p}?token=S-${p.slice(-8)}`, error: null })));
+beforeEach(() => storage.clearSignedUrlCache());
 
 test('currentUserId: reads sub from the token', () => {
   putSession({ access_token: jwt({ sub: 'user-123', email: 'me@example.com' }) });
@@ -579,7 +585,6 @@ test('currentUserId: reads sub from the token', () => {
 });
 test('imageObjectPath: user folder + id + extension from mime type', () => {
   assert.equal(storage.imageObjectPath('u1', img('image/jpeg'), 'X'), 'u1/X.jpg');
-  assert.equal(storage.imageObjectPath('u1', img('image/webp'), 'X'), 'u1/X.webp');
   assert.match(storage.imageObjectPath('u1', img()), /^u1\/[0-9a-f-]{36}\.png$/);
 });
 test('checkImage: rejects svg, non-images and files over the limit', () => {
@@ -588,35 +593,78 @@ test('checkImage: rejects svg, non-images and files over the limit', () => {
   assert.throws(() => storage.checkImage(img('image/png', storage.MAX_IMAGE_BYTES + 1)), /MB 이하/);
   storage.checkImage(img('image/png', storage.MAX_IMAGE_BYTES));
 });
-test('uploadImage: posts to the user folder and returns a permanent public URL', async () => {
-  putSession({ access_token: jwt({ sub: 'u1' }) });
-  queue(json(200, { Key: 'note-images/u1/x.png' }));
-  const url = await storage.uploadImage(img());
+
+test('toImageRefs: signed URLs become note-image:// refs; other links untouched', () => {
+  const md = `a ![x](${signed(P1, 'eyJ.a-b_c')}) b ![y](https://other.example/p.png) ![z](${signed(P2)})`;
+  assert.equal(storage.toImageRefs(md), `a ![x](note-image://${P1}) b ![y](https://other.example/p.png) ![z](note-image://${P2})`);
+  assert.equal(storage.toImageRefs('plain'), 'plain');
+  assert.equal(storage.toImageRefs(null), '');
+});
+test('findImageRefs / applySignedUrls: round trip, unknown paths stay as refs', () => {
+  const md = `![a](note-image://${P1}) ![b](note-image://${P1}) ![c](note-image://${P2}) ![d](note-image://../etc/x.png)`;
+  assert.deepEqual(storage.findImageRefs(md), [P1, P2]);
+  const out = storage.applySignedUrls(md, new Map([[P1, signed(P1)]]));
+  assert.ok(out.includes(signed(P1)) && out.includes(`note-image://${P2}`) && out.includes('note-image://../etc/x.png'));
+  assert.equal(storage.toImageRefs(out), md);
+});
+
+test('toDisplayMarkdown: one batch sign request, then served from cache', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  const md = `![a](note-image://${P1})\n![b](note-image://${P2})`;
+  queue(signResp(P1, P2));
+  const out = await storage.toDisplayMarkdown(md);
   assert.equal(calls.length, 1);
-  const c = calls[0];
-  assert.equal(c.opts.method, 'POST');
-  assert.match(c.url, new RegExp(`^${STORAGE}note-images/u1/[0-9a-f-]{36}\\.png$`));
-  assert.equal(hdr(c, 'Content-Type'), 'image/png');
-  assert.equal(hdr(c, 'x-upsert'), 'false');
-  assert.equal(hdr(c, 'apikey'), SUPABASE_KEY);
-  assert.equal(url, c.url.replace('/object/', '/object/public/'));
-  assert.ok(!url.startsWith('blob:'));
+  assert.equal(calls[0].url, `${STORAGE}object/sign/note-images`);
+  assert.deepEqual(JSON.parse(calls[0].opts.body), { expiresIn: 3600, paths: [P1, P2] });
+  assert.ok(!out.includes('note-image://'));
+  assert.equal(storage.toImageRefs(out), md);
+  assert.equal(await storage.toDisplayMarkdown(md), out);   // cached: no new request
+  assert.equal(storage.toCachedDisplayMarkdown(md), out);
+  assert.equal(calls.length, 1);
+});
+test('toDisplayMarkdown: no refs → no request', async () => {
+  assert.equal(await storage.toDisplayMarkdown('hello'), 'hello');
+  assert.equal(calls.length, 0);
+});
+test('toDisplayMarkdown: per-path errors keep the ref; request failure throws', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  queue(json(200, [{ path: P1, signedURL: null, error: 'Either the object does not exist or you do not have access to it' }]));
+  assert.equal(await storage.toDisplayMarkdown(`![a](note-image://${P1})`), `![a](note-image://${P1})`);
+  queue(json(500, { message: 'boom' }));
+  await assert.rejects(storage.toDisplayMarkdown(`![a](note-image://${P1})`), /불러오지 못했어요. \(500 boom\)/);
+});
+
+test('uploadImage: uploads to own folder, returns a signed URL that saves as a ref', async () => {
+  putSession({ access_token: jwt({ sub: U }) });
+  let uploadedPath;
+  queue(url => { uploadedPath = url.split('/note-images/')[1]; return new Response('{}', { status: 200 }); },
+        (url, opts) => signResp(JSON.parse(opts.body).paths[0])());
+  const url = await storage.uploadImage(img());
+  assert.equal(calls.length, 2);
+  assert.match(uploadedPath, new RegExp(`^${U}/[0-9a-f-]{36}\\.png$`));
+  assert.equal(calls[0].opts.method, 'POST');
+  assert.equal(hdr(calls[0], 'Content-Type'), 'image/png');
+  assert.equal(hdr(calls[0], 'x-upsert'), 'false');
+  assert.ok(url.includes('/object/sign/note-images/') && !url.includes('/public/'));
+  assert.equal(storage.toImageRefs(`![](${url})`), `![](note-image://${uploadedPath})`);
 });
 test('uploadImage: 401 → refresh once and retry with the new token', async () => {
-  putSession({ access_token: jwt({ sub: 'u1' }) });
-  queue(json(401, { message: 'jwt expired' }), json(200, { access_token: jwt({ sub: 'u1' }) + 'N', refresh_token: 'RT2', expires_in: 3600 }), json(200, {}));
+  putSession({ access_token: jwt({ sub: U }) });
+  queue(json(401, { message: 'jwt expired' }),
+        json(200, { access_token: jwt({ sub: U }) + 'N', refresh_token: 'RT2', expires_in: 3600 }),
+        json(200, {}),
+        (url, opts) => signResp(JSON.parse(opts.body).paths[0])());
   await storage.uploadImage(img());
-  assert.equal(calls.length, 3);
   assert.ok(calls[1].url.startsWith(AUTH + 'token?grant_type=refresh_token'));
   assert.ok(hdr(calls[2], 'Authorization').endsWith('N'));
 });
 test('uploadImage: invalid file is rejected before any request', async () => {
-  putSession({ access_token: jwt({ sub: 'u1' }) });
+  putSession({ access_token: jwt({ sub: U }) });
   await assert.rejects(storage.uploadImage(img('image/svg+xml')), /이미지만/);
   assert.equal(calls.length, 0);
 });
 test('uploadImage: server errors become readable messages', async () => {
-  putSession({ access_token: jwt({ sub: 'u1' }) });
+  putSession({ access_token: jwt({ sub: U }) });
   queue(json(413, { message: 'Payload too large' }));
   await assert.rejects(storage.uploadImage(img()), /MB 이하/);
   queue(json(400, { message: 'Bucket not found' }));

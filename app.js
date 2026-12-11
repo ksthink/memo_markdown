@@ -1,7 +1,7 @@
 import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, changePassword } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB } from './db.js';
-import { uploadImage } from './storage.js';
+import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown } from './storage.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
 const themeToggle = document.getElementById('theme-toggle');
@@ -273,9 +273,14 @@ function toPlainMarkdown(md) {
   return (md || '').replace(/<br\s*\/?>/gi, '\n');
 }
 
+// 에디터 내용(이미지는 잠시 유효한 서명 주소) → 저장용 본문(이미지는 note-image:// 참조)
+function editorMarkdown() {
+  return toImageRefs(crepe.getMarkdown());
+}
+
 function getMarkdown() {
   if (!crepe) return '';
-  try { return toPlainMarkdown(crepe.getMarkdown()); } catch { return ''; }
+  try { return toPlainMarkdown(editorMarkdown()); } catch { return ''; }
 }
 
 function updateCharCount() {
@@ -613,8 +618,9 @@ async function initEditor() {
   });
 
   crepe.on((listener) => {
-    listener.markdownUpdated((_, md) => {
+    listener.markdownUpdated((_, rawMd) => {
       if (!currentNoteId) return;
+      const md = toImageRefs(rawMd);
       const note = notes.find(n => n.id === currentNoteId);
       if (note) note.content = md;
       updateCharCount();
@@ -790,7 +796,7 @@ function syncFromEditor() {
   const note = notes.find(n => n.id === currentNoteId);
   if (!note) return;
   let md;
-  try { md = crepe.getMarkdown(); } catch { return; }
+  try { md = editorMarkdown(); } catch { return; }
   if (md !== lastSavedContent) { note.content = md; dirty = true; }
 }
 
@@ -846,7 +852,7 @@ async function addNote() {
       updated_at: new Date().toISOString(),
     });
     notes.unshift(note);
-    selectNote(note.id);
+    await selectNote(note.id);
     renderNoteList();
     noteTitle.focus();
     noteTitle.select();
@@ -857,7 +863,22 @@ async function addNote() {
   }
 }
 
-function selectNote(id) {
+// 노트를 여는 순서 번호 — 이미지 주소를 받는 동안 다른 노트를 누르면 앞의 요청은 버림
+let selectSeq = 0;
+
+async function selectNote(id) {
+  const seq = ++selectSeq;
+  const target = notes.find(n => n.id === id);
+  if (!target) return;
+  // 본문 이미지의 서명 주소를 미리 받아 둠 (이 동안 에디터·상태는 그대로)
+  try {
+    await toDisplayMarkdown(target.content || '');
+  } catch (e) {
+    console.error(e);
+    showToast(e.message);
+  }
+  if (seq !== selectSeq) return;
+
   // 열려 있던 노트에 저장하지 않은 변경이 있을 때만 저장
   syncFromEditor();
   clearTimeout(saveTimer);
@@ -875,10 +896,11 @@ function selectNote(id) {
 
   lastSavedContent = note.content || '';
   if (crepe && editorReady) {
-    crepe.editor.action(replaceAll(note.content || ''));
+    // 기다리는 동안 내용이 바뀌었을 수 있으므로 최신 본문에 받아 둔 주소를 적용
+    crepe.editor.action(replaceAll(toCachedDisplayMarkdown(note.content || '')));
     // 에디터가 마크다운을 다시 써 내면 저장된 원문과 표기가 조금 다를 수 있다.
     // 그 결과를 기준으로 삼아야, 열기만 한 노트가 '변경됨'으로 판단돼 저장되지 않는다.
-    try { lastSavedContent = crepe.getMarkdown(); } catch {}
+    try { lastSavedContent = editorMarkdown(); } catch {}
   }
   lastSavedTitle = note.title || '';
   dirty = false;
