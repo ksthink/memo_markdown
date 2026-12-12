@@ -542,6 +542,7 @@ html, body {
 .dot.saved { background: var(--success); }
 .dot.saving { background: #e0c050; }
 .dot.unsaved { background: var(--text-muted); }
+.dot.pending { background: #e08a50; }
 .status-sep { color: var(--border); }
 #help-btn {
   width: 20px; height: 20px; border-radius: 50%;

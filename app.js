@@ -365,6 +365,7 @@ function setSaveStatus(state) {
   dot.className = 'dot';
   if (state === 'saving')     { dot.classList.add('saving');  saveLabel.textContent = '저장 중...'; }
   else if (state === 'saved') { dot.classList.add('saved');   saveLabel.textContent = '저장 완료'; }
+  else if (state === 'pending') { dot.classList.add('pending'); saveLabel.textContent = '기기에 보관 중 · 연결되면 저장'; }
   else                        { dot.classList.add('unsaved'); saveLabel.textContent = '대기 중'; }
 }
 
@@ -1032,6 +1033,7 @@ let saveTimer = null;
 function debounceSave() {
   dirty = true;
   setSaveStatus('unsaved');
+  schedulePending();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { saveTimer = null; saveCurrentNote(); }, 1000);
 }
@@ -1080,7 +1082,7 @@ async function saveNote(note, { keepalive = false } = {}) {
     });
     if (note.updated_at === stamp) note.updated_at = updated.updated_at;
     note._confirmed = updated.updated_at;
-    clearDraftIfSaved(note.id, title, content);
+    settlePending(note, title, content);
     // 저장을 기다리는 동안 다른 노트로 옮겼다면, 지금 열린 노트의 저장 상태는 건드리지 않음
     if (currentNoteId === note.id) {
       lastSavedContent = content || '';
@@ -1089,6 +1091,7 @@ async function saveNote(note, { keepalive = false } = {}) {
     }
     renderNoteList();
     if (hashtagPanel.classList.contains('active')) renderHashtags();
+    if (saveFailing) { saveFailing = false; retryPending(); } // 연결이 돌아왔으면 다른 노트도 저장
   } catch(e) {
     if (note.updated_at === stamp) note.updated_at = expected;
     if (e instanceof NoteConflictError) {
@@ -1097,8 +1100,9 @@ async function saveNote(note, { keepalive = false } = {}) {
       resolveConflict(note, { title, content }, e.server, { fromEditor: true });
     } else {
       console.error(e);
-      if (currentNoteId === note.id) { dirty = true; setSaveStatus('unsaved'); }
-      showToast('저장 오류: ' + e.message);
+      writePending(note); // 보낸 내용이 기기에 남아 있게 함 → 연결되면 다시 저장
+      if (currentNoteId === note.id) { dirty = true; setSaveStatus('pending'); }
+      saveFailed(e);
     }
   } finally {
     savesInFlight.delete(note.id);
@@ -1149,7 +1153,7 @@ async function runConflict(note, mine, server, { fromEditor = false } = {}) {
   if (server && !server.deleted_at && server.title === mine.title && server.content === mine.content) {
     note.updated_at = server.updated_at;
     if (currentNoteId === note.id) { lastSavedContent = mine.content || ''; lastSavedTitle = mine.title || ''; dirty = false; setSaveStatus('saved'); }
-    clearDraftIfSaved(note.id, mine.title, mine.content);
+    clearPending(note.id);
     return;
   }
 
@@ -1196,7 +1200,7 @@ async function runConflict(note, mine, server, { fromEditor = false } = {}) {
     }
   }
   conflictDialog.close();
-  clearDraft(note.id);
+  clearPending(note.id);
   renderNoteList();
   if (hashtagPanel.classList.contains('active')) renderHashtags();
 }
@@ -1347,44 +1351,101 @@ async function showNoteInEditor(id) {
   await selectNote(id);
 }
 
-// ─── 떠날 때 저장 못 한 내용 보관 ─────────────────────────────
-// 탭을 닫거나 앱을 전환하는 순간의 저장은 결과를 확인할 수 없으므로, 기기에 임시로 남겨 두고
-// 다음에 열 때 서버와 비교해서 저장됐으면 지우고, 충돌이면 선택창으로 물어봄
-const DRAFT_KEY = 'md_unsaved_draft';
-function readDraft() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { return null; } }
-function clearDraft(id) { if (readDraft()?.id === id) localStorage.removeItem(DRAFT_KEY); }
-function clearDraftIfSaved(id, title, content) {
-  const d = readDraft();
-  if (d && d.id === id && d.title === title && d.content === content) localStorage.removeItem(DRAFT_KEY);
+// ─── 저장하지 못한 내용 기기에 보관 ───────────────────────
+// 입력할 때마다 바뀐 노트를 노트별로 기기(localStorage)에 남겨 둠. 서버에 저장되면 지움.
+// 인터넷이 끊겨 저장에 실패해도 남아 있다가, 연결되면(또는 다음에 열 때) 다시 저장함.
+// 그사이 다른 기기에서 바뀌었으면 충돌 창으로 물어봄.
+const PENDING_PREFIX = 'md_pending:';
+const OLD_DRAFT_KEY = 'md_unsaved_draft'; // 예전 방식(노트 하나만 보관)
+const pendingKey = id => PENDING_PREFIX + id;
+function readPending(id) { try { return JSON.parse(localStorage.getItem(pendingKey(id))); } catch { return null; } }
+function readAllPending() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(PENDING_PREFIX)) continue;
+    try { const d = JSON.parse(localStorage.getItem(k)); if (d?.id) out.push(d); else localStorage.removeItem(k); } catch { localStorage.removeItem(k); }
+  }
+  return out;
 }
-function writeDraft(note) {
-  if (!currentUserId()) return; // 이미 로그아웃된 뒤라면 앞서 남긴 백업을 덮어쓰지 않음
+function myPending() { const me = currentUserId(); return me ? readAllPending().filter(d => d.user === me) : []; }
+function clearPending(id) { localStorage.removeItem(pendingKey(id)); }
+function writePending(note) {
+  if (!currentUserId()) return; // 이미 로그아웃된 뒤라면 앞서 남긴 보관본을 덮어쓰지 않음
   try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({
-      user: currentUserId(), id: note.id, title: note.title, content: note.content, expected: note._confirmed ?? note.updated_at,
+    localStorage.setItem(pendingKey(note.id), JSON.stringify({
+      user: currentUserId(), id: note.id, title: note.title, content: note.content,
+      expected: note._confirmed ?? note.updated_at, // 서버가 마지막으로 확인해 준 수정 시각
     }));
   } catch {} // 저장 공간이 꽉 찬 경우 등
 }
+// 저장 성공: 보낸 뒤로 더 고치지 않았으면 보관본을 지우고, 더 고쳤으면 새 기준 시각으로 다시 보관
+function settlePending(note, title, content) {
+  if (note.title === title && note.content === content) clearPending(note.id);
+  else if (readPending(note.id)) writePending(note);
+}
 
-async function recoverDraft(all) {
-  const d = readDraft();
-  if (!d) return;
-  if (d.user !== currentUserId()) { localStorage.removeItem(DRAFT_KEY); return; }
-  const server = all.find(n => n.id === d.id) || null;
-  if (server && server.title === d.title && server.content === d.content) { localStorage.removeItem(DRAFT_KEY); return; }
-  const mine = { title: d.title, content: d.content };
-  // 그사이 서버가 그대로면 저장 요청이 닿지 않은 것 → 조용히 저장
-  if (server && !server.deleted_at && sameTime(server.updated_at, d.expected)) {
-    try {
-      const row = await writeMine(d.id, mine, true);
-      putNote(row);
-      localStorage.removeItem(DRAFT_KEY);
-      renderNoteList();
-    } catch (e) { console.error(e); }
-    return;
+let pendingTimer = null;
+function schedulePending() {
+  clearTimeout(pendingTimer);
+  pendingTimer = setTimeout(stashCurrent, 300);
+}
+// 열려 있는 노트에 저장 안 된 변경이 있으면 지금 바로 기기에 보관
+function stashCurrent() {
+  clearTimeout(pendingTimer); pendingTimer = null;
+  const note = currentNoteId && notes.find(n => n.id === currentNoteId);
+  if (note && (dirty || note.content !== lastSavedContent || note.title !== lastSavedTitle)) writePending(note);
+}
+
+// 저장이 네트워크 문제로 실패: 조금 뒤 다시 시도 (알림은 1분에 한 번만)
+let saveFailing = false, retryTimer = null, lastFailToast = 0;
+function saveFailed(e) {
+  saveFailing = true;
+  if (Date.now() - lastFailToast > 60000) {
+    lastFailToast = Date.now();
+    showToast(navigator.onLine ? '저장 오류: ' + e.message + ' (기기에 보관했다가 다시 저장해요)' : '인터넷 연결이 없어요. 쓴 내용은 기기에 보관했다가 연결되면 저장해요.');
   }
-  const note = notes.find(n => n.id === d.id) || { ...(server || {}), id: d.id, title: d.title, content: d.content };
-  await resolveConflict(note, mine, server);
+  if (!retryTimer) retryTimer = setTimeout(() => { retryTimer = null; retryPending(); }, 15000);
+}
+
+// 기기에 보관된 노트를 다시 저장 (연결이 돌아왔을 때, 화면으로 돌아왔을 때, 주기적으로)
+function retryPending() {
+  if (!currentUserId() || !app.classList.contains('active')) return;
+  const items = myPending();
+  if (!items.length) return;
+  syncFromEditor();
+  for (const d of items) {
+    if (savesInFlight.has(d.id) || conflictPending.has(d.id)) continue;
+    if (d.id === currentNoteId) { clearTimeout(saveTimer); saveTimer = null; saveCurrentNote(); continue; }
+    const note = notes.find(n => n.id === d.id);
+    if (note) saveNote(note);
+  }
+}
+window.addEventListener('online', () => retryPending());
+
+// 앱을 열 때: 보관된 노트를 서버와 비교해 저장하거나 충돌이면 물어봄
+async function recoverPending(all) {
+  try { // 예전 방식 보관본을 새 방식으로 옮김
+    const old = JSON.parse(localStorage.getItem(OLD_DRAFT_KEY));
+    if (old?.id && !readPending(old.id)) localStorage.setItem(pendingKey(old.id), JSON.stringify(old));
+  } catch {}
+  localStorage.removeItem(OLD_DRAFT_KEY);
+
+  for (const d of readAllPending()) {
+    if (d.user !== currentUserId()) { clearPending(d.id); continue; }
+    const server = all.find(n => n.id === d.id) || null;
+    if (server && !server.deleted_at && server.title === d.title && server.content === d.content) { clearPending(d.id); continue; }
+    const mine = { title: d.title, content: d.content };
+    // 그사이 서버가 그대로면 저장 요청이 닿지 않은 것 → 조용히 저장 (실패하면 보관한 채로 다시 시도)
+    if (server && !server.deleted_at && sameTime(server.updated_at, d.expected)) {
+      const note = notes.find(n => n.id === d.id);
+      if (note) { Object.assign(note, mine); await saveNote(note); }
+      continue;
+    }
+    const note = notes.find(n => n.id === d.id) || { ...(server || {}), id: d.id, title: d.title, content: d.content };
+    await resolveConflict(note, mine, server);
+  }
+  renderNoteList();
 }
 
 // 저장하지 않은 변경이 있으면 지금 바로 저장 (탭을 닫거나 다른 탭·앱으로 넘어갈 때)
@@ -1393,16 +1454,13 @@ function flushSave() {
   if (!dirty) return;
   clearTimeout(saveTimer);
   saveTimer = null;
-  const note = notes.find(n => n.id === currentNoteId);
-  if (note) writeDraft(note);
+  stashCurrent();
   saveCurrentNote({ keepalive: true });
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 // 다른 기기에서 이 세션을 끊어 강제 로그아웃될 때: 쓰던 내용을 백업해 두고 다시 로그인하면 복구
 onSessionEnd(() => {
-  try { syncFromEditor(); } catch {}
-  const note = dirty && notes.find(n => n.id === currentNoteId);
-  if (note) writeDraft(note);
+  try { syncFromEditor(); stashCurrent(); } catch {}
 });
 window.addEventListener('pagehide', flushSave);
 
@@ -1446,6 +1504,7 @@ async function selectNote(id) {
 
   // 열려 있던 노트에 저장하지 않은 변경이 있을 때만 저장
   syncFromEditor();
+  stashCurrent();
   clearTimeout(saveTimer);
   saveTimer = null;
   if (dirty) saveCurrentNote();
@@ -1501,6 +1560,7 @@ async function removeNote(id) {
       { expectedUpdatedAt: savesInFlight.has(id) ? undefined : note.updated_at });
     notes = notes.filter(n => n.id !== id);
     trash = [updated, ...trash.filter(n => n.id !== id)];
+    clearPending(id);
     if (currentNoteId === id) closeEditor();
     renderNoteList();
     showToast('휴지통으로 옮겼어요.', { label: '되돌리기', onClick: () => restoreNote(id) });
@@ -1598,9 +1658,12 @@ async function refreshFromServer({ force = false } = {}) {
     syncFromEditor();
     const editing = currentNoteId && (dirty || savesInFlight.has(currentNoteId)) ? notes.find(n => n.id === currentNoteId) : null;
     const before = notes.find(n => n.id === currentNoteId);
-    notes = all.filter(n => !n.deleted_at).map(n => (editing && n.id === editing.id) ? editing : n);
-    trash = all.filter(n => n.deleted_at && n.id !== editing?.id);
-    if (editing && !notes.includes(editing)) notes.unshift(editing); // 서버에서 지워졌어도 저장 시 사본으로 살림
+    // 저장 못 하고 기기에 보관 중인 노트도 이 기기 내용을 유지 (다시 저장할 때 충돌이면 물어봄)
+    const kept = new Map(myPending().map(d => [d.id, notes.find(n => n.id === d.id)]).filter(([, n]) => n));
+    if (editing) kept.set(editing.id, editing);
+    notes = all.filter(n => !n.deleted_at).map(n => kept.get(n.id) || n);
+    trash = all.filter(n => n.deleted_at && !kept.has(n.id));
+    for (const n of kept.values()) if (!notes.includes(n)) notes.unshift(n); // 서버에서 지워졌어도 저장 시 사본으로 살림
 
     if (currentNoteId && !editing) {
       const fresh = notes.find(n => n.id === currentNoteId);
@@ -1617,7 +1680,7 @@ async function refreshFromServer({ force = false } = {}) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && app.classList.contains('active')) {
-    checkSession().then(alive => { if (alive) refreshFromServer(); });
+    checkSession().then(alive => { if (alive) { retryPending(); refreshFromServer(); } });
   }
 });
 
@@ -1702,6 +1765,8 @@ document.getElementById('logout-btn').addEventListener('click', async () => {
   clearTimeout(saveTimer);
   saveTimer = null;
   if (dirty) await saveCurrentNote();
+  const left = myPending().length;
+  if (left && !confirm(`아직 저장하지 못한 노트가 ${left}개 있어요.\n로그아웃해도 이 기기에 보관했다가, 다음에 로그인하면 저장해요.\n로그아웃할까요?`)) return;
   logout();
 });
 
@@ -1838,7 +1903,7 @@ async function initApp() {
     renderNoteList();
     purgeExpiredTrash();
     cleanupOrphanImages(all);
-    await recoverDraft(all);
+    await recoverPending(all);
     if (notes.length > 0 && !currentNoteId) selectNote(notes[0].id);
   } catch(e) {
     console.error(e);
