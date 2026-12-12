@@ -90191,13 +90191,13 @@ function scanFor2(node2, off, targetNode, targetOff, dir) {
       return true;
     if (off == (dir < 0 ? 0 : nodeSize2(node2))) {
       let parent = node2.parentNode;
-      if (!parent || parent.nodeType != 1 || hasBlockDesc(node2) || atomElements.test(node2.nodeName) || node2.contentEditable == "false")
+      if (!parent || !isElt(parent) || hasBlockDesc(node2) || atomElements.test(node2.nodeName) || node2.contentEditable == "false")
         return false;
       off = domIndex2(node2) + (dir < 0 ? 0 : 1);
       node2 = parent;
-    } else if (node2.nodeType == 1) {
+    } else if (isElt(node2)) {
       let child = node2.childNodes[off + (dir < 0 ? -1 : 0)];
-      if (child.nodeType == 1 && child.contentEditable == "false") {
+      if (isElt(child) && child.contentEditable == "false") {
         if ((_a2 = child.pmViewDesc) === null || _a2 === void 0 ? void 0 : _a2.ignoreForSelection)
           off += dir;
         else
@@ -90214,11 +90214,20 @@ function scanFor2(node2, off, targetNode, targetOff, dir) {
 function nodeSize2(node2) {
   return node2.nodeType == 3 ? node2.nodeValue.length : node2.childNodes.length;
 }
+function isElt(node2) {
+  return node2.nodeType == 1;
+}
+function isText(node2) {
+  return node2.nodeType == 3;
+}
+function contains3(parent, child) {
+  return child ? parent.contains(isElt(child) ? child : child.parentNode) : false;
+}
 function textNodeBefore$1(node2, offset3) {
   for (; ; ) {
-    if (node2.nodeType == 3 && offset3)
+    if (isText(node2) && offset3)
       return node2;
-    if (node2.nodeType == 1 && offset3 > 0) {
+    if (isElt(node2) && offset3 > 0) {
       if (node2.contentEditable == "false")
         return null;
       node2 = node2.childNodes[offset3 - 1];
@@ -90233,9 +90242,9 @@ function textNodeBefore$1(node2, offset3) {
 }
 function textNodeAfter$1(node2, offset3) {
   for (; ; ) {
-    if (node2.nodeType == 3 && offset3 < node2.nodeValue.length)
+    if (isText(node2) && offset3 < node2.nodeValue.length)
       return node2;
-    if (node2.nodeType == 1 && offset3 < node2.childNodes.length) {
+    if (isElt(node2) && offset3 < node2.childNodes.length) {
       if (node2.contentEditable == "false")
         return null;
       node2 = node2.childNodes[offset3];
@@ -90349,18 +90358,19 @@ function clientRect(node2) {
   };
 }
 function scrollRectIntoView2(view, rect, startDOM) {
+  if (!nonZero(rect) && rect.left == 0)
+    return;
   let scrollThreshold = view.someProp("scrollThreshold") || 0, scrollMargin = view.someProp("scrollMargin") || 5;
   let doc6 = view.dom.ownerDocument;
   for (let parent = startDOM || view.dom; ; ) {
     if (!parent)
       break;
-    if (parent.nodeType != 1) {
+    if (!isElt(parent)) {
       parent = parentNode(parent);
       continue;
     }
-    let elt2 = parent;
-    let atTop = elt2 == doc6.body;
-    let bounding = atTop ? windowRect2(doc6) : clientRect(elt2);
+    let atTop = parent == doc6.body;
+    let bounding = atTop ? windowRect2(doc6) : clientRect(parent);
     let moveX = 0, moveY = 0;
     if (rect.top < bounding.top + getSide(scrollThreshold, "top"))
       moveY = -(bounding.top - rect.top + getSide(scrollMargin, "top"));
@@ -90374,12 +90384,12 @@ function scrollRectIntoView2(view, rect, startDOM) {
       if (atTop) {
         doc6.defaultView.scrollBy(moveX, moveY);
       } else {
-        let startX = elt2.scrollLeft, startY = elt2.scrollTop;
+        let startX = parent.scrollLeft, startY = parent.scrollTop;
         if (moveY)
-          elt2.scrollTop += moveY;
+          parent.scrollTop += moveY;
         if (moveX)
-          elt2.scrollLeft += moveX;
-        let dX = elt2.scrollLeft - startX, dY = elt2.scrollTop - startY;
+          parent.scrollLeft += moveX;
+        let dX = parent.scrollLeft - startX, dY = parent.scrollTop - startY;
         rect = { left: rect.left - dX, top: rect.top - dY, right: rect.right - dX, bottom: rect.bottom - dY };
       }
     }
@@ -90446,14 +90456,15 @@ function focusPreventScroll2(dom) {
   }
 }
 function findOffsetInNode(node2, coords) {
-  let closest2, dxClosest = 2e8, coordsClosest, offset3 = 0;
+  let closest2;
+  let dxClosest = 2e8, coordsClosest, offset3 = 0;
   let rowBot = coords.top, rowTop = coords.top;
   let firstBelow, coordsBelow;
   for (let child = node2.firstChild, childIndex = 0; child; child = child.nextSibling, childIndex++) {
     let rects;
-    if (child.nodeType == 1)
+    if (isElt(child))
       rects = child.getClientRects();
-    else if (child.nodeType == 3)
+    else if (isText(child))
       rects = textRange2(child).getClientRects();
     else
       continue;
@@ -90466,11 +90477,11 @@ function findOffsetInNode(node2, coords) {
         if (dx < dxClosest) {
           closest2 = child;
           dxClosest = dx;
-          coordsClosest = dx && closest2.nodeType == 3 ? {
+          coordsClosest = dx && isText(closest2) ? {
             left: rect.right < coords.left ? rect.right : rect.left,
             top: coords.top
           } : coords;
-          if (child.nodeType == 1 && dx)
+          if (isElt(child) && dx)
             offset3 = childIndex + (coords.left >= (rect.left + rect.right) / 2 ? 1 : 0);
           continue;
         }
@@ -90487,9 +90498,9 @@ function findOffsetInNode(node2, coords) {
     coordsClosest = coordsBelow;
     dxClosest = 0;
   }
-  if (closest2 && closest2.nodeType == 3)
+  if (closest2 && isText(closest2))
     return findOffsetInText(closest2, coordsClosest);
-  if (!closest2 || dxClosest && closest2.nodeType == 1)
+  if (!closest2 || dxClosest)
     return { node: node2, offset: offset3 };
   return findOffsetInNode(closest2, coordsClosest);
 }
@@ -90521,7 +90532,7 @@ function targetKludge(dom, coords) {
 }
 function posFromElement(view, elt2, coords) {
   let { node: node2, offset: offset3 } = findOffsetInNode(elt2, coords), bias = -1;
-  if (node2.nodeType == 1 && !node2.firstChild) {
+  if (isElt(node2) && !node2.firstChild) {
     let rect = node2.getBoundingClientRect();
     bias = rect.left != rect.right && coords.left > (rect.left + rect.right) / 2 ? 1 : -1;
   }
@@ -90535,7 +90546,7 @@ function posFromCaret(view, node2, offset3, coords) {
     let desc = view.docView.nearestDesc(cur2, true), rect;
     if (!desc)
       return null;
-    if (desc.dom.nodeType == 1 && (desc.node.isBlock && desc.parent || !desc.contentDOM) && // Ignore elements with zero-size bounding rectangles
+    if (isElt(desc.dom) && (desc.node.isBlock && desc.parent || !desc.contentDOM) && // Ignore elements with zero-size bounding rectangles
     ((rect = desc.dom.getBoundingClientRect()).width || rect.height)) {
       if (desc.node.isBlock && desc.parent && !/^T(R|BODY|HEAD|FOOT)$/.test(desc.dom.nodeName)) {
         if (!sawBlock && rect.left > coords.left || rect.top > coords.top)
@@ -90558,7 +90569,7 @@ function elementFromPoint(element3, coords, box) {
   if (len && box.top < box.bottom) {
     for (let startI = Math.max(0, Math.min(len - 1, Math.floor(len * (coords.top - box.top) / (box.bottom - box.top)) - 2)), i = startI; ; ) {
       let child = element3.childNodes[i];
-      if (child.nodeType == 1) {
+      if (isElt(child)) {
         let rects = child.getClientRects();
         for (let j = 0; j < rects.length; j++) {
           let rect = rects[j];
@@ -90579,7 +90590,7 @@ function posAtCoords2(view, coords) {
     ({ node: node2, offset: offset3 } = caret);
   let elt2 = (view.root.elementFromPoint ? view.root : doc6).elementFromPoint(coords.left, coords.top);
   let pos;
-  if (!elt2 || !view.dom.contains(elt2.nodeType != 1 ? elt2.parentNode : elt2)) {
+  if (!elt2 || !view.dom.contains(elt2)) {
     let box = view.dom.getBoundingClientRect();
     if (!inRect(coords, box))
       return null;
@@ -90594,7 +90605,7 @@ function posAtCoords2(view, coords) {
   }
   elt2 = targetKludge(elt2, coords);
   if (node2) {
-    if (gecko3 && node2.nodeType == 1) {
+    if (gecko3 && isElt(node2)) {
       offset3 = Math.min(offset3, node2.childNodes.length);
       if (offset3 < node2.childNodes.length) {
         let next2 = node2.childNodes[offset3], box;
@@ -90603,11 +90614,11 @@ function posAtCoords2(view, coords) {
       }
     }
     let prev;
-    if (webkit3 && offset3 && node2.nodeType == 1 && (prev = node2.childNodes[offset3 - 1]).nodeType == 1 && prev.contentEditable == "false" && prev.getBoundingClientRect().top >= coords.top)
+    if (webkit3 && offset3 && isElt(node2) && isElt(prev = node2.childNodes[offset3 - 1]) && prev.contentEditable == "false" && prev.getBoundingClientRect().top >= coords.top)
       offset3--;
-    if (node2 == view.dom && offset3 == node2.childNodes.length - 1 && node2.lastChild.nodeType == 1 && coords.top > node2.lastChild.getBoundingClientRect().bottom)
+    if (node2 == view.dom && offset3 == node2.childNodes.length - 1 && isElt(node2.lastChild) && coords.top > node2.lastChild.getBoundingClientRect().bottom)
       pos = view.state.doc.content.size;
-    else if (offset3 == 0 || node2.nodeType != 1 || node2.childNodes[offset3 - 1].nodeName != "BR")
+    else if (offset3 == 0 || !isElt(node2) || node2.childNodes[offset3 - 1].nodeName != "BR")
       pos = posFromCaret(view, node2, offset3, coords);
   }
   if (pos == null)
@@ -90631,7 +90642,7 @@ var BIDI = /[\u0590-\u05f4\u0600-\u06ff\u0700-\u08ac]/;
 function coordsAtPos(view, pos, side) {
   let { node: node2, offset: offset3, atom: atom3 } = view.docView.domFromPos(pos, side < 0 ? -1 : 1);
   let supportEmptyRange = webkit3 || gecko3;
-  if (node2.nodeType == 3) {
+  if (isText(node2)) {
     if (supportEmptyRange && (BIDI.test(node2.nodeValue) || (side < 0 ? !offset3 : offset3 == node2.nodeValue.length))) {
       let rect = singleRect(textRange2(node2, offset3, offset3), side);
       if (gecko3 && offset3 && /\s/.test(node2.nodeValue[offset3 - 1]) && offset3 < node2.nodeValue.length) {
@@ -90663,19 +90674,19 @@ function coordsAtPos(view, pos, side) {
   if (!$dom.parent.inlineContent) {
     if (atom3 == null && offset3 && (side < 0 || offset3 == nodeSize2(node2))) {
       let before = node2.childNodes[offset3 - 1];
-      if (before.nodeType == 1)
+      if (isElt(before))
         return flattenH(before.getBoundingClientRect(), false);
     }
     if (atom3 == null && offset3 < nodeSize2(node2)) {
       let after = node2.childNodes[offset3];
-      if (after.nodeType == 1)
+      if (isElt(after))
         return flattenH(after.getBoundingClientRect(), true);
     }
     return flattenH(node2.getBoundingClientRect(), side >= 0);
   }
   if (atom3 == null && offset3 && (side < 0 || offset3 == nodeSize2(node2))) {
     let before = node2.childNodes[offset3 - 1];
-    let target = before.nodeType == 3 ? textRange2(before, nodeSize2(before) - (supportEmptyRange ? 0 : 1)) : before.nodeType == 1 && (before.nodeName != "BR" || !before.nextSibling) ? before : null;
+    let target = isText(before) ? textRange2(before, nodeSize2(before) - (supportEmptyRange ? 0 : 1)) : isElt(before) && (before.nodeName != "BR" || !before.nextSibling) ? before : null;
     if (target)
       return flattenV(singleRect(target, 1), false);
   }
@@ -90683,11 +90694,11 @@ function coordsAtPos(view, pos, side) {
     let after = node2.childNodes[offset3];
     while (after.pmViewDesc && after.pmViewDesc.ignoreForCoords)
       after = after.nextSibling;
-    let target = !after ? null : after.nodeType == 3 ? textRange2(after, 0, supportEmptyRange ? 0 : 1) : after.nodeType == 1 ? after : null;
+    let target = !after ? null : isText(after) ? textRange2(after, 0, supportEmptyRange ? 0 : 1) : isElt(after) ? after : null;
     if (target)
       return flattenV(singleRect(target, -1), true);
   }
-  return flattenV(singleRect(node2.nodeType == 3 ? textRange2(node2) : node2, -side), side >= 0);
+  return flattenV(singleRect(isText(node2) ? textRange2(node2) : node2, -side), side >= 0);
 }
 function flattenV(rect, left) {
   if (rect.width == 0)
@@ -90734,9 +90745,9 @@ function endOfTextblockVertical(view, state, dir) {
     let coords = coordsAtPos(view, $pos.pos, 1);
     for (let child = dom.firstChild; child; child = child.nextSibling) {
       let boxes;
-      if (child.nodeType == 1)
+      if (isElt(child))
         boxes = child.getClientRects();
-      else if (child.nodeType == 3)
+      else if (isText(child))
         boxes = textRange2(child, 0, child.nodeValue.length).getClientRects();
       else
         continue;
@@ -90766,7 +90777,7 @@ function endOfTextblockHorizontal(view, state, dir) {
     sel.modify("move", dir, "character");
     let parentDOM = $head.depth ? view.docView.domAfterPos($head.before()) : view.dom;
     let { focusNode: newNode, focusOffset: newOff } = view.domSelectionRange();
-    let result = newNode && !parentDOM.contains(newNode.nodeType == 1 ? newNode : newNode.parentNode) || oldNode == newNode && oldOff == newOff;
+    let result = newNode && !contains3(parentDOM, newNode) || oldNode == newNode && oldOff == newOff;
     try {
       sel.collapse(anchorNode, anchorOffset2);
       if (oldNode && (oldNode != anchorNode || oldOff != anchorOffset2) && sel.extend)
@@ -90818,7 +90829,7 @@ var ViewDesc = class {
   // When parsing in-editor content (in domchange.js), we allow
   // descriptions to determine the parse rules that should be used to
   // parse them.
-  parseRule() {
+  parseRule(addedNodes) {
     return null;
   }
   // Used by the editor's event handler to ignore events that come
@@ -90866,7 +90877,7 @@ var ViewDesc = class {
     return this.posAtStart + this.size - 2 * this.border;
   }
   localPosFromDOM(dom, offset3, bias) {
-    if (this.contentDOM && this.contentDOM.contains(dom.nodeType == 1 ? dom : dom.parentNode)) {
+    if (this.contentDOM && contains3(this.contentDOM, dom)) {
       if (bias < 0) {
         let domBefore, desc;
         if (dom == this.contentDOM) {
@@ -90897,7 +90908,12 @@ var ViewDesc = class {
     if (dom == this.dom && this.contentDOM) {
       atEnd = offset3 > domIndex2(this.contentDOM);
     } else if (this.contentDOM && this.contentDOM != this.dom && this.dom.contains(this.contentDOM)) {
-      atEnd = dom.compareDocumentPosition(this.contentDOM) & 2;
+      let rel2 = dom.compareDocumentPosition(this.contentDOM);
+      if (rel2 & 16) {
+        atEnd = offset3 > Array.from(dom.childNodes).findIndex((n) => n.contains(this.contentDOM));
+      } else {
+        atEnd = !(rel2 & 4);
+      }
     } else if (this.dom.firstChild) {
       if (offset3 == 0)
         for (let search2 = dom; ; search2 = search2.parentNode) {
@@ -90924,7 +90940,7 @@ var ViewDesc = class {
     for (let first = true, cur2 = dom; cur2; cur2 = cur2.parentNode) {
       let desc = this.getDesc(cur2), nodeDOM;
       if (desc && (!onlyNodes || desc.node)) {
-        if (first && (nodeDOM = desc.nodeDOM) && !(nodeDOM.nodeType == 1 ? nodeDOM.contains(dom.nodeType == 1 ? dom : dom.parentNode) : nodeDOM == dom))
+        if (first && (nodeDOM = desc.nodeDOM) && !(isElt(nodeDOM) ? contains3(nodeDOM, dom) : nodeDOM == dom))
           first = false;
         else
           return desc;
@@ -90973,7 +90989,7 @@ var ViewDesc = class {
     let i = 0, offset3 = 0;
     for (let curPos = 0; i < this.children.length; i++) {
       let child = this.children[i], end2 = curPos + child.size;
-      if (end2 > pos || child instanceof TrailingHackViewDesc) {
+      if (end2 > pos) {
         offset3 = pos - curPos;
         break;
       }
@@ -90981,7 +90997,10 @@ var ViewDesc = class {
     }
     if (offset3)
       return this.children[i].domFromPos(offset3 - this.children[i].border, side);
-    for (let prev; i && !(prev = this.children[i - 1]).size && prev instanceof WidgetViewDesc && prev.side >= 0; i--) {
+    for (; i > 0; i--) {
+      let prev = this.children[i - 1];
+      if (prev.size || !(prev instanceof BufferHackViewDesc || prev instanceof WidgetViewDesc && prev.side >= 0))
+        break;
     }
     if (side <= 0) {
       let prev, enter = true;
@@ -91055,7 +91074,7 @@ var ViewDesc = class {
   }
   domAfterPos(pos) {
     let { node: node2, offset: offset3 } = this.domFromPos(pos, 0);
-    if (node2.nodeType != 1 || offset3 == node2.childNodes.length)
+    if (!isElt(node2) || offset3 == node2.childNodes.length)
       throw new RangeError("No node after pos " + pos);
     return node2.childNodes[offset3];
   }
@@ -91079,7 +91098,7 @@ var ViewDesc = class {
     let brKludge = false;
     if ((gecko3 || safari3) && anchor == head) {
       let { node: node2, offset: offset3 } = anchorDOM;
-      if (node2.nodeType == 3) {
+      if (isText(node2)) {
         brKludge = !!(offset3 && node2.nodeValue[offset3 - 1] == "\n");
         if (brKludge && offset3 == node2.nodeValue.length) {
           for (let scan = node2, after; scan; scan = scan.parentNode) {
@@ -91098,7 +91117,7 @@ var ViewDesc = class {
         brKludge = prev && (prev.nodeName == "BR" || prev.contentEditable == "false");
       }
     }
-    if (gecko3 && selRange.focusNode && selRange.focusNode != headDOM.node && selRange.focusNode.nodeType == 1) {
+    if (gecko3 && selRange.focusNode && selRange.focusNode != headDOM.node && isElt(selRange.focusNode)) {
       let after = selRange.focusNode.childNodes[selRange.focusOffset];
       if (after && after.contentEditable == "false")
         force = true;
@@ -91188,13 +91207,14 @@ var WidgetViewDesc = class extends ViewDesc {
           return self2.parent.posBeforeChild(self2);
       });
     if (!widget.type.spec.raw) {
-      if (dom.nodeType != 1) {
-        let wrap3 = document.createElement("span");
-        wrap3.appendChild(dom);
-        dom = wrap3;
+      let elt2 = isElt(dom) ? dom : document.createElement("span");
+      if (elt2 != dom) {
+        elt2.appendChild(dom);
+        dom = elt2;
       }
-      dom.contentEditable = "false";
-      dom.classList.add("ProseMirror-widget");
+      if (!elt2.hasAttribute("contenteditable"))
+        elt2.contentEditable = "false";
+      elt2.classList.add("ProseMirror-widget");
     }
     super(parent, [], dom, null);
     this.widget = widget;
@@ -91303,7 +91323,7 @@ var MarkViewDesc = class _MarkViewDesc extends ViewDesc {
   }
 };
 var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
-  constructor(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM, view, pos) {
+  constructor(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM) {
     super(parent, [], dom, contentDOM);
     this.node = node2;
     this.outerDeco = outerDeco;
@@ -91331,7 +91351,7 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
     if (node2.isText) {
       if (!dom)
         dom = document.createTextNode(node2.text);
-      else if (dom.nodeType != 3)
+      else if (!isText(dom))
         throw new RangeError("Text must be rendered as a DOM text node");
     } else if (!dom) {
       let spec3 = DOMSerializer.renderSpec(document, node2.type.spec.toDOM(node2), null, node2.attrs);
@@ -91346,13 +91366,13 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
     let nodeDOM = dom;
     dom = applyOuterDeco(dom, outerDeco, node2);
     if (spec2)
-      return descObj = new CustomNodeViewDesc(parent, node2, outerDeco, innerDeco, dom, contentDOM || null, nodeDOM, spec2, view, pos + 1);
+      return descObj = new CustomNodeViewDesc(parent, node2, outerDeco, innerDeco, dom, contentDOM || null, nodeDOM, spec2);
     else if (node2.isText)
-      return new TextViewDesc(parent, node2, outerDeco, innerDeco, dom, nodeDOM, view);
+      return new TextViewDesc(parent, node2, outerDeco, innerDeco, dom, nodeDOM);
     else
-      return new _NodeViewDesc(parent, node2, outerDeco, innerDeco, dom, contentDOM || null, nodeDOM, view, pos + 1);
+      return new _NodeViewDesc(parent, node2, outerDeco, innerDeco, dom, contentDOM || null, nodeDOM);
   }
-  parseRule() {
+  parseRule(addedNodes) {
     if (this.node.type.spec.reparseInView)
       return null;
     let rule = { node: this.node.type.name, attrs: this.node.attrs };
@@ -91370,8 +91390,13 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
           break;
         }
       }
-      if (!rule.contentElement)
-        rule.getContent = () => Fragment.empty;
+      if (!rule.contentElement) {
+        let found2 = addedNodes && addedNodes.find((n) => isElt(n) && addedNodes.indexOf(n.parentNode) < 0 && this.dom.contains(n));
+        if (found2)
+          rule.contentElement = found2;
+        else
+          rule.getContent = () => Fragment.empty;
+      }
     }
     return rule;
   }
@@ -91394,6 +91419,7 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
     let localComposition = composition && composition.pos > -1 ? composition : null;
     let compositionInChild = composition && composition.pos < 0;
     let updater = new ViewTreeUpdater(this, localComposition && localComposition.node, view);
+    let addBuffers = this.node.inlineContent, atBufferPos = addBuffers && this.node.isBlock;
     iterDeco(this.node, this.innerDeco, (widget, i, insideNode) => {
       if (widget.spec.marks)
         updater.syncToMarks(widget.spec.marks, inline2, view, i);
@@ -91402,6 +91428,8 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
       updater.placeWidget(widget, view, off);
     }, (child, outerDeco, innerDeco, i) => {
       updater.syncToMarks(child.marks, inline2, view, i);
+      if (atBufferPos && child.isAtom && !child.isText)
+        updater.addHackNode("IMG", updater.top);
       let compIndex;
       if (updater.findNodeMatch(child, outerDeco, innerDeco, i)) ;
       else if (compositionInChild && view.state.selection.from > off && view.state.selection.to < off + child.nodeSize && (compIndex = updater.findIndexWithChild(composition.node)) > -1 && updater.updateNodeAt(child, outerDeco, innerDeco, compIndex, view)) ;
@@ -91410,6 +91438,8 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
         updater.addNode(child, outerDeco, innerDeco, view, off);
       }
       off += child.nodeSize;
+      if (addBuffers)
+        atBufferPos = child.isAtom && !child.isText;
     });
     updater.syncToMarks([], inline2, view, 0);
     if (this.node.isTextblock)
@@ -91475,7 +91505,7 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
   updateOuterDeco(outerDeco) {
     if (sameOuterDeco(outerDeco, this.outerDeco))
       return;
-    let needsWrap = this.nodeDOM.nodeType != 1;
+    let needsWrap = !isElt(this.nodeDOM);
     let oldDOM = this.dom;
     this.dom = patchOuterDeco(this.dom, this.nodeDOM, computeOuterDeco(this.outerDeco, this.node, needsWrap), computeOuterDeco(outerDeco, this.node, needsWrap));
     if (this.dom != oldDOM) {
@@ -91486,7 +91516,7 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
   }
   // Mark this node as being the selected node.
   selectNode() {
-    if (this.nodeDOM.nodeType == 1) {
+    if (isElt(this.nodeDOM)) {
       this.nodeDOM.classList.add("ProseMirror-selectednode");
       if (this.contentDOM || !this.node.type.spec.draggable)
         this.nodeDOM.draggable = true;
@@ -91494,7 +91524,7 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
   }
   // Remove selected node marking from this node.
   deselectNode() {
-    if (this.nodeDOM.nodeType == 1) {
+    if (isElt(this.nodeDOM)) {
       this.nodeDOM.classList.remove("ProseMirror-selectednode");
       if (this.contentDOM || !this.node.type.spec.draggable)
         this.nodeDOM.removeAttribute("draggable");
@@ -91506,14 +91536,14 @@ var NodeViewDesc = class _NodeViewDesc extends ViewDesc {
 };
 function docViewDesc(doc6, outerDeco, innerDeco, dom, view) {
   applyOuterDeco(dom, outerDeco, doc6);
-  let docView = new NodeViewDesc(void 0, doc6, outerDeco, innerDeco, dom, dom, dom, view, 0);
+  let docView = new NodeViewDesc(void 0, doc6, outerDeco, innerDeco, dom, dom, dom);
   if (docView.contentDOM)
     docView.updateChildren(view, 0);
   return docView;
 }
 var TextViewDesc = class _TextViewDesc extends NodeViewDesc {
-  constructor(parent, node2, outerDeco, innerDeco, dom, nodeDOM, view) {
-    super(parent, node2, outerDeco, innerDeco, dom, null, nodeDOM, view, 0);
+  constructor(parent, node2, outerDeco, innerDeco, dom, nodeDOM) {
+    super(parent, node2, outerDeco, innerDeco, dom, null, nodeDOM);
   }
   parseRule() {
     let skip = this.nodeDOM.parentNode;
@@ -91552,9 +91582,9 @@ var TextViewDesc = class _TextViewDesc extends NodeViewDesc {
   ignoreMutation(mutation) {
     return mutation.type != "characterData" && mutation.type != "selection";
   }
-  slice(from4, to, view) {
+  slice(from4, to, _view2) {
     let node2 = this.node.cut(from4, to), dom = document.createTextNode(node2.text);
-    return new _TextViewDesc(this.parent, node2, this.outerDeco, this.innerDeco, dom, dom, view);
+    return new _TextViewDesc(this.parent, node2, this.outerDeco, this.innerDeco, dom, dom);
   }
   markDirty(from4, to) {
     super.markDirty(from4, to);
@@ -91568,7 +91598,7 @@ var TextViewDesc = class _TextViewDesc extends NodeViewDesc {
     return this.node.text == text11;
   }
 };
-var TrailingHackViewDesc = class extends ViewDesc {
+var BufferHackViewDesc = class extends ViewDesc {
   parseRule() {
     return { ignore: true };
   }
@@ -91583,8 +91613,8 @@ var TrailingHackViewDesc = class extends ViewDesc {
   }
 };
 var CustomNodeViewDesc = class extends NodeViewDesc {
-  constructor(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM, spec2, view, pos) {
-    super(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM, view, pos);
+  constructor(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM, spec2) {
+    super(parent, node2, outerDeco, innerDeco, dom, contentDOM, nodeDOM);
     this.spec = spec2;
   }
   // A custom `update` method gets to decide whether the update goes
@@ -91736,7 +91766,7 @@ function patchAttributes(dom, prev, cur2) {
   }
 }
 function applyOuterDeco(dom, deco, node2) {
-  return patchOuterDeco(dom, dom, noDeco, computeOuterDeco(deco, node2, dom.nodeType != 1));
+  return patchOuterDeco(dom, dom, noDeco, computeOuterDeco(deco, node2, !isElt(dom)));
 }
 function sameOuterDeco(a2, b) {
   if (a2.length != b.length)
@@ -91799,6 +91829,14 @@ var ViewTreeUpdater = class {
         if (next2.matchesMark(marks2[depth]) && !this.isLocked(next2.dom)) {
           found2 = i;
           break;
+        }
+      }
+      if (found2 < 0 && this.index < this.top.children.length) {
+        let cur2 = this.top.children[this.index];
+        if (cur2 instanceof MarkViewDesc && cur2.dirty != NODE_DIRTY && cur2.mark.type == marks2[depth].type && cur2.spec.update && !this.isLocked(cur2.dom) && cur2.spec.update(marks2[depth])) {
+          cur2.mark = marks2[depth];
+          found2 = this.index;
+          this.changed = true;
         }
       }
       if (found2 > -1) {
@@ -91958,7 +91996,7 @@ var ViewTreeUpdater = class {
       }
       if (nodeName == "BR")
         dom.className = "ProseMirror-trailingBreak";
-      let hack = new TrailingHackViewDesc(this.top, [], dom, null);
+      let hack = new BufferHackViewDesc(this.top, [], dom, null);
       if (parent != this.top)
         parent.children.push(hack);
       else
@@ -91967,7 +92005,7 @@ var ViewTreeUpdater = class {
     }
   }
   isLocked(node2) {
-    return this.lock && (node2 == this.lock || node2.nodeType == 1 && node2.contains(this.lock.parentNode));
+    return this.lock && (node2 == this.lock || isElt(node2) && node2.contains(this.lock.parentNode));
   }
 };
 function preMatch(frag, parentDesc) {
@@ -92143,10 +92181,18 @@ function selectionFromDOM(view, origin = null) {
     anchor = head;
     while (nearestDesc && !nearestDesc.node)
       nearestDesc = nearestDesc.parent;
-    let nearestDescNode = nearestDesc.node;
-    if (nearestDesc && nearestDescNode.isAtom && NodeSelection.isSelectable(nearestDescNode) && nearestDesc.parent && !(nearestDescNode.isInline && isOnEdge(domSel.focusNode, domSel.focusOffset, nearestDesc.dom))) {
+    if (nearestDesc && nearestDesc.node.isAtom && NodeSelection.isSelectable(nearestDesc.node) && nearestDesc.parent && !(nearestDesc.node.isInline && isOnEdge(domSel.focusNode, domSel.focusOffset, nearestDesc.dom))) {
       let pos = nearestDesc.posBefore;
       selection2 = new NodeSelection(head == pos ? $head : doc6.resolve(pos));
+    } else if (gecko3 && origin == "key" && head > view.state.selection.to && isElt(domSel.focusNode) && domSel.focusOffset == domSel.focusNode.childNodes.length && nearestDesc && nearestDesc.posAtStart > view.state.selection.to) {
+      for (let scan = domSel.focusNode; ; scan = scan.parentNode) {
+        if (getComputedStyle(scan).overflow != "visible") {
+          selection2 = Selection.findFrom(doc6.resolve(nearestDesc.posAtStart), 1);
+          break;
+        }
+        if (scan == nearestDesc.dom || scan.nextSibling || !scan.parentNode || !isElt(scan.parentNode))
+          break;
+      }
     }
   } else {
     if (domSel instanceof view.dom.ownerDocument.defaultView.Selection && domSel.rangeCount > 1) {
@@ -92181,10 +92227,10 @@ function selectionToDOM(view, force = false) {
   syncNodeSelection(view, sel);
   if (!editorOwnsSelection(view))
     return;
-  if (!force && view.input.mouseDown && view.input.mouseDown.allowDefault && chrome3) {
+  let mouseDown = view.input.mouseDown;
+  if (!force && chrome3 && mouseDown) {
     let domSel = view.domSelectionRange(), curSel = view.domObserver.currentSelection;
-    if (domSel.anchorNode && curSel.anchorNode && isEquivalentPosition2(domSel.anchorNode, domSel.anchorOffset, curSel.anchorNode, curSel.anchorOffset)) {
-      view.input.mouseDown.delayedSelectionSync = true;
+    if (domSel.anchorNode && curSel.anchorNode && isEquivalentPosition2(domSel.anchorNode, domSel.anchorOffset, curSel.anchorNode, curSel.anchorOffset) && mouseDown.delaySelUpdate()) {
       view.domObserver.setCurSelection();
       return;
     }
@@ -92309,7 +92355,7 @@ function hasSelection2(view) {
   if (!sel.anchorNode)
     return false;
   try {
-    return view.dom.contains(sel.anchorNode.nodeType == 3 ? sel.anchorNode.parentNode : sel.anchorNode) && (view.editable || view.dom.contains(sel.focusNode.nodeType == 3 ? sel.focusNode.parentNode : sel.focusNode));
+    return contains3(view.dom, sel.anchorNode) && (view.editable || contains3(view.dom, sel.focusNode));
   } catch (_) {
     return false;
   }
@@ -92345,7 +92391,7 @@ function selectHorizontally(view, dir, mods) {
       if (next2 && next2 instanceof NodeSelection)
         return apply(view, next2);
       return false;
-    } else if (!(mac5 && mods.indexOf("m") > -1)) {
+    } else if (!mac5 || mods.indexOf("m") < 0) {
       let $head = sel.$head, node2 = $head.textOffset ? null : dir < 0 ? $head.nodeBefore : $head.nodeAfter, desc;
       if (!node2 || node2.isText)
         return false;
@@ -92354,10 +92400,8 @@ function selectHorizontally(view, dir, mods) {
         return false;
       if (NodeSelection.isSelectable(node2)) {
         return apply(view, new NodeSelection(dir < 0 ? view.state.doc.resolve($head.pos - node2.nodeSize) : $head));
-      } else if (webkit3) {
-        return apply(view, new TextSelection(view.state.doc.resolve(dir < 0 ? nodePos : nodePos + node2.nodeSize)));
       } else {
-        return false;
+        return apply(view, new TextSelection(view.state.doc.resolve(dir < 0 ? nodePos : nodePos + node2.nodeSize)));
       }
     }
   } else if (sel instanceof NodeSelection && sel.node.isInline) {
@@ -92369,12 +92413,9 @@ function selectHorizontally(view, dir, mods) {
     return false;
   }
 }
-function nodeLen(node2) {
-  return node2.nodeType == 3 ? node2.nodeValue.length : node2.childNodes.length;
-}
 function isIgnorable(dom, dir) {
   let desc = dom.pmViewDesc;
-  return desc && desc.size == 0 && (dir < 0 || dom.nextSibling || dom.nodeName != "BR");
+  return desc ? desc.size == 0 && (dir < 0 || dom.nextSibling || dom.nodeName != "BR") : isElt(dom) && dom.contentEditable == "false";
 }
 function skipIgnoredNodes(view, dir) {
   return dir < 0 ? skipIgnoredNodesBefore(view) : skipIgnoredNodesAfter(view);
@@ -92385,22 +92426,21 @@ function skipIgnoredNodesBefore(view) {
   if (!node2)
     return;
   let moveNode, moveOffset, force = false;
-  if (gecko3 && node2.nodeType == 1 && offset3 < nodeLen(node2) && isIgnorable(node2.childNodes[offset3], -1))
+  if (gecko3 && isElt(node2) && offset3 < nodeSize2(node2) && isIgnorable(node2.childNodes[offset3], -1))
     force = true;
   for (; ; ) {
     if (offset3 > 0) {
-      if (node2.nodeType != 1) {
+      if (!isElt(node2))
         break;
+      let before = node2.childNodes[offset3 - 1];
+      if (isIgnorable(before, -1)) {
+        moveNode = node2;
+        moveOffset = --offset3;
+      } else if (isText(before)) {
+        node2 = before;
+        offset3 = node2.nodeValue.length;
       } else {
-        let before = node2.childNodes[offset3 - 1];
-        if (isIgnorable(before, -1)) {
-          moveNode = node2;
-          moveOffset = --offset3;
-        } else if (before.nodeType == 3) {
-          node2 = before;
-          offset3 = node2.nodeValue.length;
-        } else
-          break;
+        break;
       }
     } else if (isBlockNode(node2)) {
       break;
@@ -92418,7 +92458,7 @@ function skipIgnoredNodesBefore(view) {
         offset3 = 0;
       } else {
         node2 = prev;
-        offset3 = nodeLen(node2);
+        offset3 = nodeSize2(node2);
       }
     }
   }
@@ -92432,18 +92472,19 @@ function skipIgnoredNodesAfter(view) {
   let node2 = sel.focusNode, offset3 = sel.focusOffset;
   if (!node2)
     return;
-  let len = nodeLen(node2);
+  let len = nodeSize2(node2);
   let moveNode, moveOffset;
   for (; ; ) {
     if (offset3 < len) {
-      if (node2.nodeType != 1)
+      if (!isElt(node2))
         break;
       let after = node2.childNodes[offset3];
       if (isIgnorable(after, 1)) {
         moveNode = node2;
         moveOffset = ++offset3;
-      } else
+      } else {
         break;
+      }
     } else if (isBlockNode(node2)) {
       break;
     } else {
@@ -92461,7 +92502,7 @@ function skipIgnoredNodesAfter(view) {
       } else {
         node2 = next2;
         offset3 = 0;
-        len = nodeLen(node2);
+        len = nodeSize2(node2);
       }
     }
   }
@@ -92479,9 +92520,9 @@ function textNodeAfter2(node2, offset3) {
   }
   while (node2 && offset3 < node2.childNodes.length) {
     let next2 = node2.childNodes[offset3];
-    if (next2.nodeType == 3)
+    if (isText(next2))
       return next2;
-    if (next2.nodeType == 1 && next2.contentEditable == "false")
+    if (isElt(next2) && next2.contentEditable == "false")
       break;
     node2 = next2;
     offset3 = 0;
@@ -92494,16 +92535,16 @@ function textNodeBefore2(node2, offset3) {
   }
   while (node2 && offset3) {
     let next2 = node2.childNodes[offset3 - 1];
-    if (next2.nodeType == 3)
+    if (isText(next2))
       return next2;
-    if (next2.nodeType == 1 && next2.contentEditable == "false")
+    if (isElt(next2) && next2.contentEditable == "false")
       break;
     node2 = next2;
     offset3 = node2.childNodes.length;
   }
 }
 function setSelFocus(view, node2, offset3) {
-  if (node2.nodeType != 3) {
+  if (!isText(node2)) {
     let before, after;
     if (after = textNodeAfter2(node2, offset3)) {
       node2 = after;
@@ -92513,16 +92554,13 @@ function setSelFocus(view, node2, offset3) {
       offset3 = before.nodeValue.length;
     }
   }
-  let sel = view.domSelection();
+  let sel = view.domSelection(), range = view.domSelectionRange();
   if (!sel)
     return;
-  if (selectionCollapsed(sel)) {
-    let range = document.createRange();
-    range.setEnd(node2, offset3);
-    range.setStart(node2, offset3);
-    sel.removeAllRanges();
-    sel.addRange(range);
+  if (selectionCollapsed(range)) {
+    sel.collapse(node2, offset3);
   } else if (sel.extend) {
+    sel.collapse(range.anchorNode, range.anchorOffset);
     sel.extend(node2, offset3);
   }
   view.domObserver.setCurSelection();
@@ -92549,7 +92587,13 @@ function findDirection(view, pos) {
         return after.left > coords.left ? "ltr" : "rtl";
     }
   }
-  let computed3 = getComputedStyle(view.dom).direction;
+  let block4 = view.dom;
+  for (let d3 = $pos.depth; d3 > 0; d3--)
+    if ($pos.node(d3).isBlock) {
+      block4 = view.nodeDOM($pos.before(d3)) || block4;
+      break;
+    }
+  let computed3 = getComputedStyle(block4).direction;
   return computed3 == "rtl" ? "rtl" : "ltr";
 }
 function selectVertically(view, dir, mods) {
@@ -92602,7 +92646,7 @@ function safariDownArrowBug(view) {
   if (!safari3 || view.state.selection.$head.parentOffset > 0)
     return false;
   let { focusNode, focusOffset } = view.domSelectionRange();
-  if (focusNode && focusNode.nodeType == 1 && focusOffset == 0 && focusNode.firstChild && focusNode.firstChild.contentEditable == "false") {
+  if (focusNode && isElt(focusNode) && focusOffset == 0 && focusNode.firstChild && isElt(focusNode.firstChild) && focusNode.firstChild.contentEditable == "false") {
     let child = focusNode.firstChild;
     switchEditable(view, child, "true");
     setTimeout(() => switchEditable(view, child, "false"), 20);
@@ -92660,7 +92704,7 @@ function serializeForClipboard(view, slice2) {
   let doc6 = detachedDoc(), wrap3 = doc6.createElement("div");
   wrap3.appendChild(serializer2.serializeFragment(content5, { document: doc6 }));
   let firstChild = wrap3.firstChild, needsWrap, wrappers = 0;
-  while (firstChild && firstChild.nodeType == 1 && (needsWrap = wrapMap[firstChild.nodeName.toLowerCase()])) {
+  while (firstChild && isElt(firstChild) && (needsWrap = wrapMap[firstChild.nodeName.toLowerCase()])) {
     for (let i = needsWrap.length - 1; i >= 0; i--) {
       let wrapper = doc6.createElement(needsWrap[i]);
       while (wrap3.firstChild)
@@ -92670,7 +92714,7 @@ function serializeForClipboard(view, slice2) {
     }
     firstChild = wrap3.firstChild;
   }
-  if (firstChild && firstChild.nodeType == 1)
+  if (firstChild && isElt(firstChild))
     firstChild.setAttribute("data-pm-slice", `${openStart} ${openEnd}${wrappers ? ` -${wrappers}` : ""} ${JSON.stringify(context)}`);
   let text11 = view.someProp("clipboardTextSerializer", (f) => f(slice2, view)) || slice2.content.textBetween(0, slice2.content.size, "\n\n");
   return { dom: wrap3, text: text11, slice: slice2 };
@@ -92718,7 +92762,7 @@ function parseFromClipboard(view, text11, html4, plainText, $context) {
   if (sliceData && sliceData[3])
     for (let i = +sliceData[3]; i > 0; i--) {
       let child = dom.firstChild;
-      while (child && child.nodeType != 1)
+      while (child && !isElt(child))
         child = child.nextSibling;
       if (!child)
         break;
@@ -92834,24 +92878,29 @@ var wrapMap = {
   td: ["table", "tbody", "tr"],
   th: ["table", "tbody", "tr"]
 };
-var _detachedDoc = null;
 function detachedDoc() {
-  return _detachedDoc || (_detachedDoc = document.implementation.createHTMLDocument("title"));
+  return document.implementation.createHTMLDocument("title");
 }
 var _policy = null;
 function maybeWrapTrusted(html4) {
   let trustedTypes = window.trustedTypes;
   if (!trustedTypes)
     return html4;
-  if (!_policy)
-    _policy = trustedTypes.defaultPolicy || trustedTypes.createPolicy("ProseMirrorClipboard", { createHTML: (s) => s });
+  if (!_policy) {
+    if (_policy = trustedTypes.defaultPolicy)
+      try {
+        return _policy.createHTML(html4);
+      } catch (_a2) {
+      }
+    _policy = trustedTypes.createPolicy("ProseMirrorClipboard", { createHTML: (s) => s });
+  }
   return _policy.createHTML(html4);
 }
 function readHTML(html4) {
   let metas = /^(\s*<meta [^>]*>)*/.exec(html4);
   if (metas)
     html4 = html4.slice(metas[0].length);
-  let elt2 = detachedDoc().createElement("div");
+  let doc6 = detachedDoc(), elt2 = doc6.body;
   let firstTag = /<([a-z][^>\s]+)/i.exec(html4), wrap3;
   if (wrap3 = firstTag && wrapMap[firstTag[1].toLowerCase()])
     html4 = wrap3.map((n) => "<" + n + ">").join("") + html4 + wrap3.map((n) => "</" + n + ">").reverse().join("");
@@ -92859,6 +92908,17 @@ function readHTML(html4) {
   if (wrap3)
     for (let i = 0; i < wrap3.length; i++)
       elt2 = elt2.querySelector(wrap3[i]) || elt2;
+  for (let i = 0; i < doc6.styleSheets.length; i++) {
+    let style2 = doc6.styleSheets[i];
+    for (let j = 0; j < style2.rules.length; j++) {
+      let rule = style2.rules[j];
+      if (rule instanceof CSSStyleRule) {
+        let matches2 = elt2.querySelectorAll(rule.selectorText);
+        for (let k = 0; k < matches2.length; k++)
+          matches2[k].style.cssText += rule.style.cssText;
+      }
+    }
+  }
   return elt2;
 }
 function restoreReplacedSpaces(dom) {
@@ -92883,7 +92943,11 @@ function addContext(slice2, context) {
     let type7 = schema4.nodes[array2[i]];
     if (!type7 || type7.hasRequiredAttrs())
       break;
-    content5 = Fragment.from(type7.create(array2[i + 1], content5));
+    try {
+      content5 = Fragment.from(type7.create(array2[i + 1], content5));
+    } catch (e) {
+      break;
+    }
     openStart++;
     openEnd++;
   }
@@ -92898,6 +92962,7 @@ var InputState2 = class {
     this.mouseDown = null;
     this.lastKeyCode = null;
     this.lastKeyCodeTime = 0;
+    this.lastKeyDispatched = false;
     this.lastClick = { time: 0, x: 0, y: 0, type: "", button: 0 };
     this.lastSelectionOrigin = null;
     this.lastSelectionTime = 0;
@@ -92936,6 +93001,8 @@ function setSelectionOrigin(view, origin) {
   view.input.lastSelectionTime = Date.now();
 }
 function destroyInput(view) {
+  if (view.input.mouseDown)
+    view.input.mouseDown.done();
   view.domObserver.stop();
   for (let type7 in view.input.eventHandlers)
     view.dom.removeEventListener(type7, view.input.eventHandlers[type7]);
@@ -92969,13 +93036,23 @@ function dispatchEvent(view, event) {
   if (!runCustomHandler(view, event) && handlers2[event.type] && (view.editable || !(event.type in editHandlers)))
     handlers2[event.type](view, event);
 }
+function dispatchKey2(view, event) {
+  let { input } = view;
+  if (input.lastKeyDispatched || view.composing)
+    return false;
+  input.lastKeyDispatched = true;
+  if (typeof event == "string")
+    event = keyEvent(event == "Backspace" ? 8 : 13, event);
+  return view.someProp("handleKeyDown", (f) => f(view, event));
+}
 editHandlers.keydown = (view, _event) => {
   let event = _event;
   view.input.shiftKey = event.keyCode == 16 || event.shiftKey;
-  if (inOrNearComposition(view, event))
+  if (inOrNearComposition(view))
     return;
   view.input.lastKeyCode = event.keyCode;
   view.input.lastKeyCodeTime = Date.now();
+  view.input.lastKeyDispatched = false;
   if (android4 && chrome3 && event.keyCode == 13)
     return;
   if (event.keyCode != 229)
@@ -92985,11 +93062,11 @@ editHandlers.keydown = (view, _event) => {
     view.input.lastIOSEnter = now2;
     view.input.lastIOSEnterFallbackTimeout = setTimeout(() => {
       if (view.input.lastIOSEnter == now2) {
-        view.someProp("handleKeyDown", (f) => f(view, keyEvent(13, "Enter")));
+        dispatchKey2(view, "Enter");
         view.input.lastIOSEnter = 0;
       }
     }, 200);
-  } else if (view.someProp("handleKeyDown", (f) => f(view, event)) || captureKeyDown(view, event)) {
+  } else if (dispatchKey2(view, event) || captureKeyDown(view, event)) {
     event.preventDefault();
   } else {
     setSelectionOrigin(view, "key");
@@ -93001,7 +93078,7 @@ editHandlers.keyup = (view, event) => {
 };
 editHandlers.keypress = (view, _event) => {
   let event = _event;
-  if (inOrNearComposition(view, event) || !event.charCode || event.ctrlKey && !event.altKey || mac5 && event.metaKey)
+  if (inOrNearComposition(view) || !event.charCode || event.ctrlKey && !event.altKey || mac5 && event.metaKey)
     return;
   if (view.someProp("handleKeyPress", (f) => f(view, event))) {
     event.preventDefault();
@@ -93039,8 +93116,7 @@ function updateSelection(view, selection2, origin) {
   if (view.state.selection.eq(selection2))
     return;
   let tr = view.state.tr.setSelection(selection2);
-  if (origin == "pointer")
-    tr.setMeta("pointer", true);
+  tr.setMeta("pointer", true);
   view.dispatch(tr);
 }
 function selectClickedLeaf(view, inside) {
@@ -93048,7 +93124,7 @@ function selectClickedLeaf(view, inside) {
     return false;
   let $pos = view.state.doc.resolve(inside), node2 = $pos.nodeAfter;
   if (node2 && node2.isAtom && NodeSelection.isSelectable(node2)) {
-    updateSelection(view, new NodeSelection($pos), "pointer");
+    updateSelection(view, new NodeSelection($pos));
     return true;
   }
   return false;
@@ -93071,7 +93147,7 @@ function selectClickedNode(view, inside) {
     }
   }
   if (selectAt != null) {
-    updateSelection(view, NodeSelection.create(view.state.doc, selectAt), "pointer");
+    updateSelection(view, NodeSelection.create(view.state.doc, selectAt));
     return true;
   } else {
     return false;
@@ -93089,26 +93165,28 @@ function handleTripleClick(view, pos, inside, event) {
 function defaultTripleClick(view, inside, event) {
   if (event.button != 0)
     return false;
-  let doc6 = view.state.doc;
-  if (inside == -1) {
-    if (doc6.inlineContent) {
-      updateSelection(view, TextSelection.create(doc6, 0, doc6.content.size), "pointer");
-      return true;
-    }
+  let selection2 = selectionForTripleClick(view, inside, true), doc6 = view.state.doc;
+  if (!selection2)
     return false;
-  }
+  updateSelection(view, selection2);
+  if (selection2 instanceof TextSelection && doc6.eq(view.state.doc))
+    view.input.mouseDown = new TripleClickDrag(view, selection2);
+  return true;
+}
+function selectionForTripleClick(view, inside, selectNodes) {
+  let doc6 = view.state.doc;
+  if (inside == -1)
+    return doc6.inlineContent ? TextSelection.create(doc6, 0, doc6.content.size) : null;
   let $pos = doc6.resolve(inside);
   for (let i = $pos.depth + 1; i > 0; i--) {
     let node2 = i > $pos.depth ? $pos.nodeAfter : $pos.node(i);
     let nodePos = $pos.before(i);
     if (node2.inlineContent)
-      updateSelection(view, TextSelection.create(doc6, nodePos + 1, nodePos + 1 + node2.content.size), "pointer");
-    else if (NodeSelection.isSelectable(node2))
-      updateSelection(view, NodeSelection.create(doc6, nodePos), "pointer");
-    else
-      continue;
-    return true;
+      return TextSelection.create(doc6, nodePos + 1, nodePos + 1 + node2.content.size);
+    else if (selectNodes && NodeSelection.isSelectable(node2))
+      return NodeSelection.create(doc6, nodePos);
   }
+  return null;
 }
 function forceDOMFlush(view) {
   return endComposition(view);
@@ -93126,13 +93204,13 @@ handlers2.mousedown = (view, _event) => {
       type7 = "tripleClick";
   }
   view.input.lastClick = { time: now2, x: event.clientX, y: event.clientY, type: type7, button: event.button };
+  if (view.input.mouseDown)
+    view.input.mouseDown.done();
   let pos = view.posAtCoords(eventCoords(event));
   if (!pos)
     return;
   if (type7 == "singleClick") {
-    if (view.input.mouseDown)
-      view.input.mouseDown.done();
-    view.input.mouseDown = new MouseDown(view, pos, event, !!flushed);
+    view.input.mouseDown = new LeftMouseDown(view, pos, event, !!flushed);
   } else if ((type7 == "doubleClick" ? handleDoubleClick : handleTripleClick)(view, pos.pos, pos.inside, event)) {
     event.preventDefault();
   } else {
@@ -93140,13 +93218,36 @@ handlers2.mousedown = (view, _event) => {
   }
 };
 var MouseDown = class {
-  constructor(view, pos, event, flushed) {
+  constructor(view) {
     this.view = view;
+    this.mightDrag = null;
+    view.root.addEventListener("mouseup", this.up = this.up.bind(this));
+    view.root.addEventListener("mousemove", this.move = this.move.bind(this));
+  }
+  up(event) {
+    this.done();
+  }
+  move(event) {
+    if (event.buttons == 0)
+      this.done();
+  }
+  done() {
+    this.view.root.removeEventListener("mouseup", this.up);
+    this.view.root.removeEventListener("mousemove", this.move);
+    if (this.view.input.mouseDown == this)
+      this.view.input.mouseDown = null;
+  }
+  delaySelUpdate() {
+    return false;
+  }
+};
+var LeftMouseDown = class extends MouseDown {
+  constructor(view, pos, event, flushed) {
+    super(view);
     this.pos = pos;
     this.event = event;
     this.flushed = flushed;
     this.delayedSelectionSync = false;
-    this.mightDrag = null;
     this.startDoc = view.state.doc;
     this.selectNode = !!event[selectNodeModifier];
     this.allowDefault = event.shiftKey;
@@ -93161,7 +93262,7 @@ var MouseDown = class {
     }
     const target = flushed ? null : event.target;
     const targetDesc = target ? view.docView.nearestDesc(target, true) : null;
-    this.target = targetDesc && targetDesc.nodeDOM.nodeType == 1 ? targetDesc.nodeDOM : null;
+    this.target = targetDesc && isElt(targetDesc.nodeDOM) ? targetDesc.nodeDOM : null;
     let { selection: selection2 } = view.state;
     if (event.button == 0 && (targetNode.type.spec.draggable && targetNode.type.spec.selectable !== false || selection2 instanceof NodeSelection && selection2.from <= targetPos && selection2.to > targetPos))
       this.mightDrag = {
@@ -93181,13 +93282,10 @@ var MouseDown = class {
         }, 20);
       this.view.domObserver.start();
     }
-    view.root.addEventListener("mouseup", this.up = this.up.bind(this));
-    view.root.addEventListener("mousemove", this.move = this.move.bind(this));
     setSelectionOrigin(view, "pointer");
   }
   done() {
-    this.view.root.removeEventListener("mouseup", this.up);
-    this.view.root.removeEventListener("mousemove", this.move);
+    super.done();
     if (this.mightDrag && this.target) {
       this.view.domObserver.stop();
       if (this.mightDrag.addAttr)
@@ -93197,8 +93295,10 @@ var MouseDown = class {
       this.view.domObserver.start();
     }
     if (this.delayedSelectionSync)
-      setTimeout(() => selectionToDOM(this.view));
-    this.view.input.mouseDown = null;
+      setTimeout(() => {
+        if (!this.view.isDestroyed)
+          selectionToDOM(this.view);
+      });
   }
   up(event) {
     this.done();
@@ -93221,7 +93321,7 @@ var MouseDown = class {
     // thus doesn't get a reaction from ProseMirror. This
     // works around that.
     chrome3 && !this.view.state.selection.visible && Math.min(Math.abs(pos.pos - this.view.state.selection.from), Math.abs(pos.pos - this.view.state.selection.to)) <= 2)) {
-      updateSelection(this.view, Selection.near(this.view.state.doc.resolve(pos.pos)), "pointer");
+      updateSelection(this.view, Selection.near(this.view.state.doc.resolve(pos.pos)));
       event.preventDefault();
     } else {
       setSelectionOrigin(this.view, "pointer");
@@ -93230,12 +93330,39 @@ var MouseDown = class {
   move(event) {
     this.updateAllowDefault(event);
     setSelectionOrigin(this.view, "pointer");
-    if (event.buttons == 0)
-      this.done();
+    super.move(event);
   }
   updateAllowDefault(event) {
     if (!this.allowDefault && (Math.abs(this.event.x - event.clientX) > 4 || Math.abs(this.event.y - event.clientY) > 4))
       this.allowDefault = true;
+  }
+  delaySelUpdate() {
+    if (!this.allowDefault)
+      return false;
+    this.delayedSelectionSync = true;
+    return true;
+  }
+};
+var TripleClickDrag = class extends MouseDown {
+  constructor(view, startSelection) {
+    super(view);
+    this.startSelection = startSelection;
+    this.startDoc = view.state.doc;
+  }
+  move(event) {
+    if (event.buttons == 0 || this.view.isDestroyed || !this.view.state.doc.eq(this.startDoc)) {
+      this.done();
+      return;
+    }
+    event.preventDefault();
+    setSelectionOrigin(this.view, "pointer");
+    let pos = this.view.posAtCoords(eventCoords(event));
+    let target = pos && selectionForTripleClick(this.view, pos.inside, false);
+    if (!target)
+      return;
+    let { doc: doc6 } = this.view.state, start2 = this.startSelection;
+    let [anchor, head] = target.from < start2.from ? [start2.to, target.from] : [start2.from, target.to];
+    updateSelection(this.view, TextSelection.create(doc6, anchor, head));
   }
 };
 handlers2.touchstart = (view) => {
@@ -93251,7 +93378,7 @@ handlers2.contextmenu = (view) => forceDOMFlush(view);
 function inOrNearComposition(view, event) {
   if (view.composing)
     return true;
-  if (safari3 && Math.abs(event.timeStamp - view.input.compositionEndedAt) < 500) {
+  if (safari3 && Math.abs(Date.now() - view.input.compositionEndedAt) < 500) {
     view.input.compositionEndedAt = -2e8;
     return true;
   }
@@ -93262,7 +93389,7 @@ editHandlers.compositionstart = editHandlers.compositionupdate = (view) => {
   if (!view.composing) {
     view.domObserver.flush();
     let { state } = view, $pos = state.selection.$to;
-    if (state.selection instanceof TextSelection && (state.storedMarks || !$pos.textOffset && $pos.parentOffset && $pos.nodeBefore.marks.some((m) => m.type.spec.inclusive === false) || chrome3 && windows3 && selectionBeforeUneditable(view))) {
+    if (state.selection instanceof TextSelection && state.selection.empty && (state.storedMarks || !$pos.textOffset && $pos.parentOffset && $pos.nodeBefore.marks.some((m) => m.type.spec.inclusive === false) || chrome3 && windows3 && selectionBeforeUneditable(view))) {
       view.markCursor = view.state.storedMarks || $pos.marks();
       endComposition(view, true);
       view.markCursor = null;
@@ -93270,11 +93397,11 @@ editHandlers.compositionstart = editHandlers.compositionupdate = (view) => {
       endComposition(view, !state.selection.empty);
       if (gecko3 && state.selection.empty && $pos.parentOffset && !$pos.textOffset && $pos.nodeBefore.marks.length) {
         let sel = view.domSelectionRange();
-        for (let node2 = sel.focusNode, offset3 = sel.focusOffset; node2 && node2.nodeType == 1 && offset3 != 0; ) {
+        for (let node2 = sel.focusNode, offset3 = sel.focusOffset; node2 && isElt(node2) && offset3 != 0; ) {
           let before = offset3 < 0 ? node2.lastChild : node2.childNodes[offset3 - 1];
           if (!before)
             break;
-          if (before.nodeType == 3) {
+          if (isText(before)) {
             let sel2 = view.domSelection();
             if (sel2)
               sel2.collapse(before, before.nodeValue.length);
@@ -93292,15 +93419,15 @@ editHandlers.compositionstart = editHandlers.compositionupdate = (view) => {
 };
 function selectionBeforeUneditable(view) {
   let { focusNode, focusOffset } = view.domSelectionRange();
-  if (!focusNode || focusNode.nodeType != 1 || focusOffset >= focusNode.childNodes.length)
+  if (!focusNode || !isElt(focusNode) || focusOffset >= focusNode.childNodes.length)
     return false;
   let next2 = focusNode.childNodes[focusOffset];
-  return next2.nodeType == 1 && next2.contentEditable == "false";
+  return isElt(next2) && next2.contentEditable == "false";
 }
 editHandlers.compositionend = (view, event) => {
   if (view.composing) {
     view.input.composing = false;
-    view.input.compositionEndedAt = event.timeStamp;
+    view.input.compositionEndedAt = Date.now();
     view.input.compositionPendingChanges = view.domObserver.pendingRecords().length ? view.input.compositionID : 0;
     view.input.compositionNode = null;
     if (view.input.badSafariComposition)
@@ -93319,7 +93446,7 @@ function scheduleComposeEnd(view, delay) {
 function clearComposition(view) {
   if (view.composing) {
     view.input.composing = false;
-    view.input.compositionEndedAt = timestampFromCustomEvent();
+    view.input.compositionEndedAt = Date.now();
   }
   while (view.input.compositionNodes.length > 0)
     view.input.compositionNodes.pop().markParentsDirty();
@@ -93343,11 +93470,6 @@ function findCompositionNode2(view) {
     }
   }
   return textBefore || textAfter;
-}
-function timestampFromCustomEvent() {
-  let event = document.createEvent("Event");
-  event.initEvent("event", true, true);
-  return event.timeStamp;
 }
 function endComposition(view, restarting = false) {
   if (android4 && view.domObserver.flushingSoon >= 0)
@@ -93482,7 +93604,7 @@ handlers2.dragstart = (view, _event) => {
   if (pos && pos.pos >= sel.from && pos.pos <= (sel instanceof NodeSelection ? sel.to - 1 : sel.to)) ;
   else if (mouseDown && mouseDown.mightDrag) {
     node2 = NodeSelection.create(view.state.doc, mouseDown.mightDrag.pos);
-  } else if (event.target && event.target.nodeType == 1) {
+  } else if (event.target && isElt(event.target)) {
     let desc = view.docView.nearestDesc(event.target, true);
     if (desc && desc.node.type.spec.draggable && desc != view.docView)
       node2 = NodeSelection.create(view.state.doc, desc.posBefore);
@@ -93573,10 +93695,15 @@ handlers2.focus = (view) => {
     view.dom.classList.add("ProseMirror-focused");
     view.domObserver.start();
     view.focused = true;
-    setTimeout(() => {
-      if (view.docView && view.hasFocus() && !view.domObserver.currentSelection.eq(view.domSelectionRange()))
-        selectionToDOM(view);
-    }, 20);
+    let startSel = view.domSelectionRange();
+    if (!view.domObserver.currentSelection.eq(startSel)) {
+      let { focusNode, focusOffset } = startSel;
+      setTimeout(() => {
+        let newSel = view.domSelectionRange();
+        if (newSel.focusNode == focusNode && newSel.focusOffset == focusOffset && view.docView && view.hasFocus())
+          selectionToDOM(view);
+      }, 20);
+    }
   }
 };
 handlers2.blur = (view, _event) => {
@@ -93592,15 +93719,15 @@ handlers2.blur = (view, _event) => {
 };
 handlers2.beforeinput = (view, _event) => {
   let event = _event;
-  if (chrome3 && android4 && event.inputType == "deleteContentBackward") {
+  if (android4 && event.inputType == "deleteContentBackward") {
     view.domObserver.flushSoon();
     let { domChangeCount } = view.input;
     setTimeout(() => {
-      if (view.input.domChangeCount != domChangeCount)
+      if (view.input.domChangeCount != domChangeCount || view.domObserver.pendingRecords().length)
         return;
       view.dom.blur();
       view.focus();
-      if (view.someProp("handleKeyDown", (f) => f(view, keyEvent(8, "Backspace"))))
+      if (dispatchKey2(view, "Backspace"))
         return;
       let { $cursor } = view.state.selection;
       if ($cursor && $cursor.pos > 0)
@@ -93621,6 +93748,23 @@ function compareObjs(a2, b) {
       return false;
   return true;
 }
+var FragmentCursor4 = class {
+  constructor(frag) {
+    this.frag = frag;
+    this.index = 0;
+    this.off = 0;
+  }
+  nodeAt(off) {
+    while (this.off <= off && this.index < this.frag.childCount) {
+      let next2 = this.frag.child(this.index);
+      if (this.off == off)
+        return next2;
+      this.off += next2.nodeSize;
+      this.index++;
+    }
+    return null;
+  }
+};
 var WidgetType2 = class _WidgetType {
   constructor(toDOM, spec2) {
     this.toDOM = toDOM;
@@ -93678,9 +93822,9 @@ var NodeType3 = class _NodeType {
       return null;
     return new Decoration2(from4.pos - offset3, to.pos - offset3, this);
   }
-  valid(node2, span) {
-    let { index: index2, offset: offset3 } = node2.content.findIndex(span.from), child;
-    return offset3 == span.from && !(child = node2.child(index2)).isText && offset3 + child.nodeSize == span.to;
+  valid(node2, span, cursor4) {
+    let found2 = cursor4.nodeAt(span.from);
+    return !!found2 && !found2.isText && span.from + found2.nodeSize == span.to;
   }
   eq(other) {
     return this == other || other instanceof _NodeType && compareObjs(this.attrs, other.attrs) && compareObjs(this.spec, other.spec);
@@ -93819,12 +93963,15 @@ var DecorationSet = class _DecorationSet {
   */
   mapInner(mapping, node2, offset3, oldOffset, options) {
     let newLocal;
-    for (let i = 0; i < this.local.length; i++) {
-      let mapped = this.local[i].map(mapping, offset3, oldOffset);
-      if (mapped && mapped.type.valid(node2, mapped))
-        (newLocal || (newLocal = [])).push(mapped);
-      else if (options.onRemove)
-        options.onRemove(this.local[i].spec);
+    if (this.local.length) {
+      let cur2 = new FragmentCursor4(node2.content);
+      for (let i = 0; i < this.local.length; i++) {
+        let mapped = this.local[i].map(mapping, offset3, oldOffset);
+        if (mapped && mapped.type.valid(node2, mapped, cur2))
+          (newLocal || (newLocal = [])).push(mapped);
+        else if (options.onRemove)
+          options.onRemove(this.local[i].spec);
+      }
     }
     if (this.children.length)
       return mapChildren(this.children, newLocal || [], mapping, node2, offset3, oldOffset, options);
@@ -93861,9 +94008,12 @@ var DecorationSet = class _DecorationSet {
       childIndex += 3;
     });
     let local = moveSpans(childIndex ? withoutNulls(decorations2) : decorations2, -offset3);
-    for (let i = 0; i < local.length; i++)
-      if (!local[i].type.valid(doc6, local[i]))
-        local.splice(i--, 1);
+    if (local.length) {
+      let cur2 = new FragmentCursor4(doc6.content);
+      for (let i = 0; i < local.length; i++)
+        if (!local[i].type.valid(doc6, local[i], cur2))
+          local.splice(i--, 1);
+    }
     return new _DecorationSet(local.length ? this.local.concat(local).sort(byPos) : this.local, children || this.children);
   }
   /**
@@ -94180,12 +94330,15 @@ function buildTree2(spans, node2, offset3, options) {
     }
   });
   let locals = moveSpans(hasNulls ? withoutNulls(spans) : spans, -offset3).sort(byPos);
-  for (let i = 0; i < locals.length; i++)
-    if (!locals[i].type.valid(node2, locals[i])) {
-      if (options.onRemove)
-        options.onRemove(locals[i].spec);
-      locals.splice(i--, 1);
-    }
+  if (locals.length) {
+    let cur2 = new FragmentCursor4(node2.content);
+    for (let i = 0; i < locals.length; i++)
+      if (!locals[i].type.valid(node2, locals[i], cur2)) {
+        if (options.onRemove)
+          options.onRemove(locals[i].spec);
+        locals.splice(i--, 1);
+      }
+  }
   return locals.length || children.length ? new DecorationSet(locals, children) : empty2;
 }
 function byPos(a2, b) {
@@ -94371,7 +94524,7 @@ var DOMObserver2 = class {
     let desc = container && this.view.docView.nearestDesc(container);
     if (desc && desc.ignoreMutation({
       type: "selection",
-      target: container.nodeType == 3 ? container.parentNode : container
+      target: isText(container) ? container.parentNode : container
     })) {
       this.setCurSelection();
       return true;
@@ -94390,8 +94543,11 @@ var DOMObserver2 = class {
     let mutations = this.pendingRecords();
     if (mutations.length)
       this.queue = [];
-    let sel = view.domSelectionRange();
-    let newSel = !this.suppressingSelectionUpdates && !this.currentSelection.eq(sel) && hasFocusAndSelection(view) && !this.ignoreSelectionChange(sel);
+    let selRange, newSel = false;
+    if (!this.suppressingSelectionUpdates && hasFocusAndSelection(view)) {
+      selRange = view.domSelectionRange();
+      newSel = !this.currentSelection.eq(selRange) && !this.ignoreSelectionChange(selRange);
+    }
     let from4 = -1, to = -1, typeOver = false, added = [];
     if (view.editable) {
       for (let i = 0; i < mutations.length; i++) {
@@ -94404,11 +94560,11 @@ var DOMObserver2 = class {
         }
       }
     }
-    if (added.some((n) => n.nodeName == "BR") && (view.input.lastKeyCode == 8 || view.input.lastKeyCode == 46)) {
+    if (added.some((n) => n.nodeName == "BR") && (view.input.lastKeyCode == 8 || view.input.lastKeyCode == 46 || chrome3 && (view.composing || view.input.compositionEndedAt > Date.now() - 50) && mutations.some((m) => m.type == "childList" && m.removedNodes.length))) {
       for (let node2 of added)
         if (node2.nodeName == "BR" && node2.parentNode) {
           let after = node2.nextSibling;
-          while (after && after.nodeType == 1) {
+          while (after && isElt(after)) {
             if (after.contentEditable == "false") {
               node2.parentNode.removeChild(node2);
               break;
@@ -94434,10 +94590,10 @@ var DOMObserver2 = class {
       }
     }
     let readSel = null;
-    if (from4 < 0 && newSel && view.input.lastFocus > Date.now() - 200 && Math.max(view.input.lastTouch, view.input.lastClick.time) < Date.now() - 300 && selectionCollapsed(sel) && (readSel = selectionFromDOM(view)) && readSel.eq(Selection.near(view.state.doc.resolve(0), 1))) {
+    if (from4 < 0 && newSel && view.input.lastFocus > Date.now() - 200 && Math.max(view.input.lastTouch, view.input.lastClick.time) < Date.now() - 300 && selectionCollapsed(selRange) && (readSel = selectionFromDOM(view)) && readSel.eq(Selection.near(view.state.doc.resolve(0), 1))) {
       view.input.lastFocus = 0;
       selectionToDOM(view);
-      this.currentSelection.set(sel);
+      this.currentSelection.set(selRange);
       view.scrollToSelection();
     } else if (from4 > -1 || newSel) {
       if (from4 > -1) {
@@ -94451,9 +94607,10 @@ var DOMObserver2 = class {
       this.handleDOMChange(from4, to, typeOver, added);
       if (view.docView && view.docView.dirty)
         view.updateState(view.state);
-      else if (!this.currentSelection.eq(sel))
+      else if (selRange && !this.currentSelection.eq(selRange))
         selectionToDOM(view);
-      this.currentSelection.set(sel);
+      if (selRange)
+        this.currentSelection.set(selRange);
     }
   }
   registerMutation(mut, added) {
@@ -94469,7 +94626,7 @@ var DOMObserver2 = class {
       for (let i = 0; i < mut.addedNodes.length; i++) {
         let node2 = mut.addedNodes[i];
         added.push(node2);
-        if (node2.nodeType == 3)
+        if (isText(node2))
           this.lastChangedTextNode = node2;
       }
       if (desc.contentDOM && desc.contentDOM != desc.dom && !desc.contentDOM.contains(mut.target))
@@ -94564,7 +94721,7 @@ function fixUpBadSafariComposition(view, addedNodes) {
         let parent = nextCell2;
         for (; ; ) {
           let first = parent.firstChild;
-          if (!first || first.nodeType != 1 || first.contentEditable == "false" || /^(BR|IMG)$/.test(first.nodeName))
+          if (!first || !isElt(first) || first.contentEditable == "false" || /^(BR|IMG)$/.test(first.nodeName))
             break;
           parent = first;
         }
@@ -94577,12 +94734,12 @@ function fixUpBadSafariComposition(view, addedNodes) {
     }
   }
 }
-function parseBetween(view, from_, to_) {
+function parseBetween(view, from_, to_, addedNodes) {
   let { node: parent, fromOffset, toOffset, from: from4, to } = view.docView.parseRange(from_, to_);
   let domSel = view.domSelectionRange();
   let find2;
   let anchor = domSel.anchorNode;
-  if (anchor && view.dom.contains(anchor.nodeType == 1 ? anchor : anchor.parentNode)) {
+  if (anchor && contains3(view.dom, anchor)) {
     find2 = [{ node: anchor, offset: domSel.anchorOffset }];
     if (!selectionCollapsed(domSel))
       find2.push({ node: domSel.focusNode, offset: domSel.focusOffset });
@@ -94609,7 +94766,7 @@ function parseBetween(view, from_, to_) {
     to: toOffset,
     preserveWhitespace: $from.parent.type.whitespace == "pre" ? "full" : true,
     findPositions: find2,
-    ruleFromNode,
+    ruleFromNode: ruleFromNode(addedNodes),
     context: $from
   });
   if (find2 && find2[0].pos != null) {
@@ -94620,10 +94777,10 @@ function parseBetween(view, from_, to_) {
   }
   return { doc: doc6, sel, from: from4, to };
 }
-function ruleFromNode(dom) {
+var ruleFromNode = (added) => (dom) => {
   let desc = dom.pmViewDesc;
   if (desc) {
-    return desc.parseRule();
+    return desc.parseRule(added);
   } else if (dom.nodeName == "BR" && dom.parentNode) {
     if (safari3 && /^(ul|ol)$/i.test(dom.parentNode.nodeName)) {
       let skip = document.createElement("div");
@@ -94636,7 +94793,7 @@ function ruleFromNode(dom) {
     return { ignore: true };
   }
   return null;
-}
+};
 var isInline = /^(a|abbr|acronym|b|bd[io]|big|br|button|cite|code|data(list)?|del|dfn|em|i|img|ins|kbd|label|map|mark|meter|output|q|ruby|s|samp|small|span|strong|su[bp]|time|u|tt|var)$/i;
 function readDOMChange(view, from4, to, typeOver, addedNodes) {
   let compositionID = view.input.compositionPendingChanges || (view.composing ? view.input.compositionID : 0);
@@ -94645,7 +94802,7 @@ function readDOMChange(view, from4, to, typeOver, addedNodes) {
     let origin = view.input.lastSelectionTime > Date.now() - 50 ? view.input.lastSelectionOrigin : null;
     let newSel = selectionFromDOM(view, origin);
     if (newSel && !view.state.selection.eq(newSel)) {
-      if (chrome3 && android4 && view.input.lastKeyCode === 13 && Date.now() - 100 < view.input.lastKeyCodeTime && view.someProp("handleKeyDown", (f) => f(view, keyEvent(13, "Enter"))))
+      if (chrome3 && android4 && view.input.lastKeyCode === 13 && Date.now() - 100 < view.input.lastKeyCodeTime && dispatchKey2(view, "Enter"))
         return;
       let tr = view.state.tr.setSelection(newSel);
       if (origin == "pointer")
@@ -94663,7 +94820,7 @@ function readDOMChange(view, from4, to, typeOver, addedNodes) {
   from4 = $before.before(shared + 1);
   to = view.state.doc.resolve(to).after(shared + 1);
   let sel = view.state.selection;
-  let parse2 = parseBetween(view, from4, to);
+  let parse2 = parseBetween(view, from4, to, addedNodes);
   let doc6 = view.state.doc, compare2 = doc6.slice(parse2.from, parse2.to);
   let preferredPos, preferredSide;
   if (view.input.lastKeyCode === 8 && Date.now() - 100 < view.input.lastKeyCodeTime) {
@@ -94677,7 +94834,7 @@ function readDOMChange(view, from4, to, typeOver, addedNodes) {
   let change = findDiff2(compare2.content, parse2.doc.content, parse2.from, preferredPos, preferredSide);
   if (change)
     view.input.domChangeCount++;
-  if ((ios3 && view.input.lastIOSEnter > Date.now() - 225 || android4) && addedNodes.some((n) => n.nodeType == 1 && !isInline.test(n.nodeName)) && (!change || change.endA >= change.endB) && view.someProp("handleKeyDown", (f) => f(view, keyEvent(13, "Enter")))) {
+  if ((ios3 && view.input.lastIOSEnter > Date.now() - 225 || android4) && addedNodes.some((n) => isElt(n) && !isInline.test(n.nodeName)) && (!change || change.endA >= change.endB) && dispatchKey2(view, "Enter")) {
     view.input.lastIOSEnter = 0;
     return;
   }
@@ -94714,11 +94871,11 @@ function readDOMChange(view, from4, to, typeOver, addedNodes) {
   let $to = parse2.doc.resolveNoCache(change.endB - parse2.from);
   let $fromA = doc6.resolve(change.start);
   let inlineChange = $from.sameParent($to) && $from.parent.inlineContent && $fromA.end() >= change.endA;
-  if ((ios3 && view.input.lastIOSEnter > Date.now() - 225 && (!inlineChange || addedNodes.some((n) => n.nodeName == "DIV" || n.nodeName == "P")) || !inlineChange && $from.pos < parse2.doc.content.size && (!$from.sameParent($to) || !$from.parent.inlineContent) && $from.pos < $to.pos && !/\S/.test(parse2.doc.textBetween($from.pos, $to.pos, "", ""))) && view.someProp("handleKeyDown", (f) => f(view, keyEvent(13, "Enter")))) {
+  if ((ios3 && view.input.lastIOSEnter > Date.now() - 225 && (!inlineChange || addedNodes.some((n) => n.nodeName == "DIV" || n.nodeName == "P")) || !inlineChange && looksLikeEnter(parse2.doc, $from.pos, $to.pos)) && dispatchKey2(view, "Enter")) {
     view.input.lastIOSEnter = 0;
     return;
   }
-  if (view.state.selection.anchor > change.start && looksLikeBackspace(doc6, change.start, change.endA, $from, $to) && view.someProp("handleKeyDown", (f) => f(view, keyEvent(8, "Backspace")))) {
+  if (view.state.selection.anchor > change.start && (inlineChange ? change.endA > change.start && change.endB == change.start : looksLikeBlockJoin(doc6, change.start, change.endA, $from, $to)) && dispatchKey2(view, "Backspace")) {
     if (android4 && chrome3)
       view.domObserver.suppressSelectionUpdates();
     return;
@@ -94728,11 +94885,7 @@ function readDOMChange(view, from4, to, typeOver, addedNodes) {
   if (android4 && !inlineChange && $from.start() != $to.start() && $to.parentOffset == 0 && $from.depth == $to.depth && parse2.sel && parse2.sel.anchor == parse2.sel.head && parse2.sel.head == change.endA) {
     change.endB -= 2;
     $to = parse2.doc.resolveNoCache(change.endB - parse2.from);
-    setTimeout(() => {
-      view.someProp("handleKeyDown", function(f) {
-        return f(view, keyEvent(13, "Enter"));
-      });
-    }, 20);
+    setTimeout(() => dispatchKey2(view, "Enter"), 20);
   }
   let chFrom = change.start, chTo = change.endA;
   let mkTr = (base6) => {
@@ -94809,7 +94962,7 @@ function isMarkChange(cur2, prev) {
   if (Fragment.from(updated).eq(cur2))
     return { mark, type: type7 };
 }
-function looksLikeBackspace(old, start2, end2, $newStart, $newEnd) {
+function looksLikeBlockJoin(old, start2, end2, $newStart, $newEnd) {
   if (
     // The content must have shrunk
     end2 - start2 <= $newEnd.pos - $newStart.pos || // newEnd must point directly at or after the end of the block that newStart points into
@@ -94817,7 +94970,7 @@ function looksLikeBackspace(old, start2, end2, $newStart, $newEnd) {
   )
     return false;
   let $start = old.resolve(start2);
-  if (!$newStart.parent.isTextblock) {
+  if (!$newStart.parent.inlineContent) {
     let after = $start.nodeAfter;
     return after != null && end2 == start2 + after.nodeSize;
   }
@@ -94827,6 +94980,16 @@ function looksLikeBackspace(old, start2, end2, $newStart, $newEnd) {
   if (!$next.parent.isTextblock || $next.pos > end2 || skipClosingAndOpening($next, true, false) < end2)
     return false;
   return $newStart.parent.content.cut($newStart.parentOffset).eq($next.parent.content);
+}
+function looksLikeEnter(content5, from4, to) {
+  let newTextlines = 0, newLeaves = 0;
+  content5.nodesBetween(from4, to, (node2, pos) => {
+    if (node2.isTextblock && pos >= from4 && pos < to)
+      newTextlines++;
+    else if (node2.isText ? /\S/.test(node2.text.slice(Math.max(0, from4 - pos), Math.min(node2.nodeSize, to - pos))) : node2.isLeaf)
+      newLeaves++;
+  });
+  return newLeaves == 0 && newTextlines == 1;
 }
 function skipClosingAndOpening($pos, fromEnd, mayOpen) {
   let depth = $pos.depth, end2 = fromEnd ? $pos.end() : $pos.pos;
@@ -94845,36 +95008,26 @@ function skipClosingAndOpening($pos, fromEnd, mayOpen) {
   return end2;
 }
 function findDiff2(a2, b, pos, preferredPos, preferredSide) {
-  let start2 = a2.findDiffStart(b, pos);
+  let start2 = a2.findDiffStart(b, pos), lenA = pos + a2.size, lenB = pos + b.size;
   if (start2 == null)
     return null;
-  let { a: endA, b: endB } = a2.findDiffEnd(b, pos + a2.size, pos + b.size);
+  let { a: endA, b: endB } = a2.findDiffEnd(b, lenA, lenB);
   if (preferredSide == "end") {
     let adjust = Math.max(0, start2 - Math.min(endA, endB));
     preferredPos -= endA + adjust - start2;
   }
-  if (endA < start2 && a2.size < b.size) {
+  if (endA < start2 && lenA < lenB) {
     let move = preferredPos <= start2 && preferredPos >= endA ? start2 - preferredPos : 0;
     start2 -= move;
-    if (start2 && start2 < b.size && isSurrogatePair(b.textBetween(start2 - 1, start2 + 1)))
-      start2 += move ? 1 : -1;
     endB = start2 + (endB - endA);
     endA = start2;
   } else if (endB < start2) {
     let move = preferredPos <= start2 && preferredPos >= endB ? start2 - preferredPos : 0;
     start2 -= move;
-    if (start2 && start2 < a2.size && isSurrogatePair(a2.textBetween(start2 - 1, start2 + 1)))
-      start2 += move ? 1 : -1;
     endA = start2 + (endA - endB);
     endB = start2;
   }
   return { start: start2, endA, endB };
-}
-function isSurrogatePair(str) {
-  if (str.length != 2)
-    return false;
-  let a2 = str.charCodeAt(0), b = str.charCodeAt(1);
-  return a2 >= 56320 && a2 <= 57343 && b >= 55296 && b <= 56319;
 }
 var EditorView2 = class {
   /**
@@ -95019,7 +95172,8 @@ var EditorView2 = class {
         if (chromeKludge && (!this.trackWrites || !this.dom.contains(this.trackWrites)))
           forceSelUpdate = true;
       }
-      if (forceSelUpdate || !(this.input.mouseDown && this.domObserver.currentSelection.eq(this.domSelectionRange()) && anchorInRightPlace(this))) {
+      let mouseDown = this.input.mouseDown;
+      if (forceSelUpdate || !(mouseDown && this.domObserver.currentSelection.eq(this.domSelectionRange()) && anchorInRightPlace(this) && mouseDown.delaySelUpdate())) {
         selectionToDOM(this, forceSelUpdate);
       } else {
         syncNodeSelection(this, state.selection);
@@ -95043,11 +95197,11 @@ var EditorView2 = class {
   */
   scrollToSelection() {
     let startDOM = this.domSelectionRange().focusNode;
-    if (!startDOM || !this.dom.contains(startDOM.nodeType == 1 ? startDOM : startDOM.parentNode)) ;
+    if (!startDOM || !contains3(this.dom, startDOM)) ;
     else if (this.someProp("handleScrollToSelection", (f) => f(this))) ;
     else if (this.state.selection instanceof NodeSelection) {
       let target = this.docView.domAfterPos(this.state.selection.from);
-      if (target.nodeType == 1)
+      if (isElt(target))
         scrollRectIntoView2(this, target.getBoundingClientRect(), startDOM);
     } else {
       scrollRectIntoView2(this, this.coordsAtPos(this.state.selection.head, 1), startDOM);
@@ -95303,7 +95457,7 @@ var EditorView2 = class {
   @internal
   */
   domSelectionRange() {
-    let sel = this.domSelection();
+    let sel = this.dom.isConnected !== false && this.domSelection();
     if (!sel)
       return { focusNode: null, focusOffset: 0, anchorNode: null, anchorOffset: 0 };
     return safari3 && this.root.nodeType === 11 && deepActiveElement(this.dom.ownerDocument) == this.dom && safariShadowSelectionRange(this, sel) || sel;

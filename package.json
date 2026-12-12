@@ -14,5 +14,8 @@
     "@milkdown/kit": "^7.25.0",
     "@milkdown/plugin-emoji": "^7.25.0",
     "esbuild": "^0.28.0"
+  },
+  "overrides": {
+    "prosemirror-view": "1.42.9"
   }
 }
