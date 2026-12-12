@@ -945,8 +945,7 @@ test('editor bundle: minified, built from the patched source, exports what app.j
   assert.match(src, /export\s*\{[^}]*\bas Crepe\b/);
   assert.match(src, /export\s*\{[^}]*\bas replaceAll\b/);
   assert.match(src, /export\s*\{[^}]*\bas editorViewCtx\b/);
-  for (const name of ['callCommand', '$inputRule', 'InputRule', 'diff', 'diffComponent', 'diffComponentConfig', 'startDiffReviewCmd',
-    'acceptAllDiffsCmd', 'clearDiffReviewCmd', 'getPendingChanges', 'diffPluginKey', 'getEmoji', 'listItemBlockConfig']) {
+  for (const name of ['callCommand', '$inputRule', 'InputRule', 'getEmoji', 'listItemBlockConfig']) {
     assert.match(src, new RegExp(`export\\s*\\{[^}]*\\bas ${name.replace('$', '\\$')}\\b`), `bundle exports ${name}`);
   }
   // 이미지 주소 입력 시 'Fragment is not defined' 오류가 나던 Milkdown 버그(7.20)가 새 버전에서도 없는지

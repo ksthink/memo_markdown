@@ -12,7 +12,6 @@
   "dependencies": {
     "@milkdown/crepe": "^7.25.0",
     "@milkdown/kit": "^7.25.0",
-    "@milkdown/plugin-diff": "^7.25.0",
     "@milkdown/plugin-emoji": "^7.25.0",
     "esbuild": "^0.28.0"
   }

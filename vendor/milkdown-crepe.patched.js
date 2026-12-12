@@ -96783,7 +96783,7 @@ function recomputeChanges(doc6, state, options) {
   };
 }
 function isChangeRejected(change, rejectedRanges) {
-  return rejectedRanges.some((r3) => change.fromB < r3.toB && change.toB > r3.fromB || (change.fromB === change.toB || r3.fromB === r3.toB) && change.fromB >= r3.fromB && change.toB <= r3.toB);
+  return rejectedRanges.some((r3) => change.fromB < r3.toB && change.toB > r3.fromB);
 }
 function getPendingChanges(state) {
   return state.changes.filter((c2) => !isChangeRejected(c2, state.rejectedRanges));
@@ -147398,19 +147398,11 @@ export {
   $inputRule,
   Crepe,
   InputRule,
-  acceptAllDiffsCmd,
   callCommand,
-  clearDiffReviewCmd,
-  diff3 as diff,
-  diffComponent,
-  diffComponentConfig,
-  diffPluginKey,
   editorViewCtx,
   get2 as getEmoji,
-  getPendingChanges,
   listItemBlockConfig,
-  replaceAll,
-  startDiffReviewCmd
+  replaceAll
 };
 /*! Bundled license information:
 

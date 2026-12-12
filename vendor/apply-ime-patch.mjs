@@ -78,11 +78,5 @@ replaceOnce('slash-menu: composition listeners', `    this.update(view);
     this.update(view);
     ctx.set(menuAPI.key, {`);
 
-// 4) plugin-diff: 글자를 지우기만 한 변경(다른 기기 쪽 길이 0)은 ✕(버리기)가 먹지 않는 문제
-//    겹침 검사가 길이 0 구간을 놓침 → 길이 0이면 구간 안에 있는지로 판단
-replaceOnce('diff: reject deletion-only change',
-  `  return rejectedRanges.some((r3) => change.fromB < r3.toB && change.toB > r3.fromB);`,
-  `  return rejectedRanges.some((r3) => change.fromB < r3.toB && change.toB > r3.fromB || (change.fromB === change.toB || r3.fromB === r3.toB) && change.fromB >= r3.fromB && change.toB <= r3.toB);`);
-
 writeFileSync(OUT, code);
 console.log(`→ ${OUT.pathname}`);
