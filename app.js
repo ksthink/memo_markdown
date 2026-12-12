@@ -398,11 +398,11 @@ function toKST(dateStr) {
 function formatKoreanFull(dateStr) {
   const kr = toKST(dateStr);
   const y = kr.getFullYear();
-  const m = kr.getMonth() + 1;
-  const day = kr.getDate();
+  const m = String(kr.getMonth() + 1).padStart(2, '0');
+  const day = String(kr.getDate()).padStart(2, '0');
   const h = String(kr.getHours()).padStart(2, '0');
   const min = String(kr.getMinutes()).padStart(2, '0');
-  return `${y}년 ${m}월 ${day}일 ${h}:${min}`;
+  return `${y}-${m}-${day} ${h}:${min}`;
 }
 
 function formatRelative(dateStr) {
