@@ -162,7 +162,7 @@
 ├── milkdown-crepe.bundle.js   편집기 번들 (압축본)
 ├── milkdown-common.css        편집기 공통 테마 (Crepe 7.25 기본 테마에서 AI 기능 제외)
 ├── milkdown-frame-dark.css    편집기 색상 (다크/라이트)
-├── fonts/                     KaTeX 수식 글꼴
+├── fonts/                     KaTeX 수식 글꼴, 코퍼스 바탕 글꼴 CSS
 ├── 1.png 2.png 3.png          로그인 화면 고양이
 ├── setting.svg                설정 아이콘
 │
