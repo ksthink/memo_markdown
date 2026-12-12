@@ -721,7 +721,7 @@ function setupEditorExtras(editor) {
       });
       // 충돌 합치기의 덩어리별 버튼
       ctx.update(diffComponentConfig.key, cfg => ({
-        ...cfg, acceptLabel: '✓', rejectLabel: '✕', customBlockTypes: ['table', 'image-block', 'code_block'],
+        ...cfg, acceptLabel: '다른 기기', rejectLabel: '이 기기', customBlockTypes: ['table', 'image-block', 'code_block'],
       }));
     })
     .use(emojiInputRule)
