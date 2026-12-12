@@ -917,8 +917,8 @@ test('deviceLabel: common platforms', () => {
   assert.equal(L(''), '다른 기기');
 });
 test('conflictCopyTitle: title + time + device', () => {
-  assert.equal(conflict.conflictCopyTitle('회의 메모', new Date(2026, 11, 11, 14, 5), 'Windows NT'), '회의 메모 (충돌 12/11 14:05 · Windows)');
-  assert.equal(conflict.conflictCopyTitle('', new Date(2026, 0, 2, 9, 0), ''), '제목 없음 (충돌 1/2 09:00 · 다른 기기)');
+  assert.equal(conflict.conflictCopyTitle('회의 메모', new Date(2026, 11, 11, 14, 5), 'Windows NT'), '회의 메모 (충돌 2026-12-11 14:05 · Windows)');
+  assert.equal(conflict.conflictCopyTitle('', new Date(2026, 0, 2, 9, 0), ''), '제목 없음 (충돌 2026-01-02 09:00 · 다른 기기)');
 });
 test('plainText: images, links, markup, <br /> removed', () => {
   assert.equal(conflict.plainText('# 제목\n\n**굵게** [링크](https://x.y) ![a](note-image://p)<br />끝'), '제목 굵게 링크 [이미지] 끝');

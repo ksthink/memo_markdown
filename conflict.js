@@ -14,10 +14,10 @@ export function deviceLabel(ua = '') {
 
 const pad = n => String(n).padStart(2, '0');
 export function shortStamp(d) {
-  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// '둘 다 남기기'로 만드는 사본의 제목: 원래 제목 (충돌 12/11 14:32 · Windows)
+// '둘 다 남기기'로 만드는 사본의 제목: 원래 제목 (충돌 2026-12-11 14:32 · Windows)
 export function conflictCopyTitle(title, date = new Date(), ua = '') {
   return `${title || '제목 없음'} (충돌 ${shortStamp(date)} · ${deviceLabel(ua)})`;
 }
