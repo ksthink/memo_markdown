@@ -317,6 +317,7 @@ let currentNoteId = null;
 let crepe = null;
 let searchQuery = '';
 let editorReady = false;
+let previewing = null; // 버전 기록 미리 보기 중이면 { noteId } (history.js)
 let activeTag = null;
 let sortOrder = 'created_desc';
 let dirty = false;            // 현재 노트에 아직 저장하지 않은 변경이 있는지
@@ -860,9 +861,11 @@ async function initEditor() {
   });
 
   crepe.on((listener) => {
-    listener.markdownUpdated((_, rawMd) => {
-      if (!currentNoteId) return;
-      const md = toImageRefs(rawMd);
+    listener.markdownUpdated(() => {
+      if (!currentNoteId || previewing) return; // 기록 미리 보기 중에는 노트에 반영하지 않음
+      // 알림이 0.2초 늦게 오므로 그사이 에디터가 바뀌었을 수 있음 → 지금 에디터 내용을 읽음
+      let md;
+      try { md = editorMarkdown(); } catch { return; }
       const note = notes.find(n => n.id === currentNoteId);
       if (note) note.content = md;
       updateCharCount();
@@ -1035,7 +1038,7 @@ function debounceSave() {
 // 에디터의 최신 내용을 현재 노트에 반영.
 // Milkdown의 변경 알림(markdownUpdated)은 입력 후 조금 늦게 오므로, 노트를 바꾸거나 페이지를 떠나기 직전에는 직접 읽는다.
 function syncFromEditor() {
-  if (!currentNoteId || !crepe || !editorReady) return;
+  if (!currentNoteId || !crepe || !editorReady || previewing) return;
   const note = notes.find(n => n.id === currentNoteId);
   if (!note) return;
   let md;
@@ -1446,6 +1449,7 @@ async function selectNote(id) {
   clearTimeout(saveTimer);
   saveTimer = null;
   if (dirty) saveCurrentNote();
+  endPreview({ redraw: false });
 
   currentNoteId = id;
   const note = notes.find(n => n.id === id);
@@ -1474,6 +1478,7 @@ async function selectNote(id) {
 }
 
 function closeEditor() {
+  endPreview({ redraw: false });
   currentNoteId = null;
   dirty = false;
   titleBar.style.display = 'none';
@@ -1797,15 +1802,63 @@ document.querySelectorAll('.kbd-os-btn').forEach(b => b.addEventListener('click'
 
 // ─── 버전 기록 ─────────────────────────────────────────────
 // 고른 기록으로 되돌림. 되돌리기 전 지금 내용을 기록에 남겨서 복구도 다시 되돌릴 수 있음
+// 미리 보기: 고른 기록을 가운데 편집기에 읽기 전용으로 보여 줌. 노트(note.title/content)는 그대로 두고,
+// 그동안 에디터 변경 알림·동기화는 건너뜀 → 저장은 계속 지금 내용 기준
+
+function refreshEditorExtras() {
+  updateCharCount();
+  setTimeout(() => { applyHashtagHighlight(); setupImageResizeGrips(); buildToc(); }, 300);
+}
+
+async function previewVersion(v) {
+  const note = notes.find(n => n.id === currentNoteId);
+  if (!note || !crepe || !editorReady) return false;
+  if (!previewing) {
+    // 방금 입력한 내용은 에디터 변경 알림(0.2초 뒤)이 오기 전일 수 있음 → 직접 읽어 저장 예약
+    syncFromEditor();
+    if (dirty) debounceSave();
+    previewing = { noteId: note.id };
+  }
+  const display = await toDisplayMarkdown(v.content || '');
+  if (!previewing || currentNoteId !== previewing.noteId) return false;
+  crepe.setReadonly(true);
+  crepe.editor.action(replaceAll(display));
+  noteTitle.value = v.title || '';
+  noteTitle.disabled = true;
+  editorWrap.classList.add('previewing');
+  editorWrap.querySelector('.milkdown')?.scrollTo?.(0, 0);
+  refreshEditorExtras();
+  return true;
+}
+
+// redraw: 지금 내용을 에디터에 다시 그림 (다른 노트를 열 때처럼 곧 바뀔 거면 false)
+function endPreview({ redraw = true } = {}) {
+  if (!previewing) return;
+  const { noteId } = previewing;
+  editorWrap.classList.remove('previewing');
+  noteTitle.disabled = false;
+  if (crepe && editorReady) crepe.setReadonly(false);
+  const note = notes.find(n => n.id === noteId);
+  if (redraw && note && currentNoteId === noteId && crepe && editorReady) {
+    noteTitle.value = note.title || '';
+    crepe.editor.action(replaceAll(toCachedDisplayMarkdown(note.content || '')));
+    if (!dirty) { try { lastSavedContent = editorMarkdown(); } catch {} }
+    refreshEditorExtras();
+  }
+  previewing = null;
+}
+
+// 고른 기록으로 되돌림. 되돌리기 전 지금 내용을 기록에 남겨서 복구도 다시 되돌릴 수 있음
 async function restoreVersion(v) {
   const note = notes.find(n => n.id === currentNoteId);
   if (!note || !crepe || !editorReady) return false;
   if (conflictPending.has(note.id)) { showToast('저장 충돌을 먼저 정리해 주세요.'); return false; }
   if (!navigator.onLine) { showToast('인터넷에 연결된 뒤 복구할 수 있어요.'); return false; }
-  syncFromEditor();
-  await addVersion(note.id, { title: noteTitle.value, content: note.content || '' });
+  if (!previewing) syncFromEditor(); // 미리 보는 중이면 note에 지금 내용이 그대로 있음
+  await addVersion(note.id, { title: note.title || '', content: note.content || '' });
   const display = await toDisplayMarkdown(v.content || '');
   if (currentNoteId !== note.id) return false;
+  endPreview({ redraw: false });
   clearTimeout(saveTimer); saveTimer = null;
   note.title = v.title || '';
   noteTitle.value = note.title;
@@ -1814,10 +1867,9 @@ async function restoreVersion(v) {
   dirty = true;
   setSaveStatus('unsaved');
   schedulePending();
-  updateCharCount();
   await saveCurrentNote();
   renderNoteList();
-  setTimeout(() => { applyHashtagHighlight(); setupImageResizeGrips(); buildToc(); }, 300);
+  refreshEditorExtras();
   showToast(`${formatKoreanFull(v.created_at)} 버전으로 복구했어요.`);
   return true;
 }
@@ -1828,9 +1880,12 @@ const versionPanel = initHistory({
     const note = notes.find(n => n.id === currentNoteId);
     if (!note) return null;
     let content = note.content || '';
+    if (previewing) return { title: note.title || '', content };
     try { if (crepe && editorReady) content = editorMarkdown(); } catch {}
     return { title: noteTitle.value, content };
   },
+  preview: previewVersion,
+  endPreview: () => endPreview(),
   restore: restoreVersion,
   toast: showToast,
   formatFull: formatKoreanFull,
