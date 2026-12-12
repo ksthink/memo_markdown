@@ -143,8 +143,31 @@
     <span class="status-sep">|</span>
     <span id="char-count">0자</span>
     <span style="flex:1"></span>
-    <button id="help-btn" title="글쓰기 도움말" aria-label="글쓰기 도움말">?</button>
+    <button id="history-btn" class="status-round-btn" title="버전 기록" aria-label="버전 기록" aria-expanded="false" aria-controls="history-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></svg></button>
+    <button id="help-btn" class="status-round-btn" title="글쓰기 도움말" aria-label="글쓰기 도움말">?</button>
   </div>
+
+  <aside id="history-panel" aria-hidden="true" aria-label="버전 기록">
+    <div class="history-header">
+      <button id="history-back" class="history-icon-btn" aria-label="목록으로" hidden>&larr;</button>
+      <span id="history-heading">버전 기록</span>
+      <button id="history-close" class="history-icon-btn" aria-label="닫기">&times;</button>
+    </div>
+    <div id="history-list-view">
+      <p class="history-desc">고친 내용은 저장할 때 10분마다 남아요. 노트마다 최근 30개까지 보관해요.</p>
+      <div id="history-list"></div>
+    </div>
+    <div id="history-detail" hidden>
+      <div class="history-detail-meta">
+        <div id="history-detail-time"></div>
+        <div id="history-detail-title"></div>
+      </div>
+      <div id="history-detail-body"></div>
+      <div class="history-detail-footer">
+        <button id="history-restore">이 버전으로 복구</button>
+      </div>
+    </div>
+  </aside>
 
   <div id="help-popup" aria-hidden="true">
     <div class="help-popup-header">
@@ -237,6 +260,7 @@
           <li><strong>이미지 리사이즈</strong> — 이미지 우측 하단 그립으로 크기 조절</li>
           <li><strong>마크다운 내보내기</strong> — 노트 우클릭 → 마크다운 내보내기 (이미지가 있으면 이미지 폴더와 함께 zip으로)</li>
           <li><strong>폰트 변경</strong> — 사이드바 하단 톱니바퀴 → 폰트 선택</li>
+          <li><strong>버전 기록</strong> — 하단 오른쪽 ↺ 버튼 → 예전 내용을 골라 보고 [이 버전으로 복구]. 저장할 때 10분마다 남고, 노트마다 최근 30개까지 보관 (바뀐 게 없으면 남기지 않음)</li>
           <li><strong>번호 목록</strong> — 들여쓸수록 <code>1.</code> → <code>가.</code> → <code>①</code> 모양</li>
           <li><strong>링크 복사</strong> — 링크에 마우스를 올리면 뜨는 창의 복사 아이콘</li>
         </ul>

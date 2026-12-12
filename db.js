@@ -7,14 +7,16 @@ const TABLE = 'notes';
 // 로그인한 사용자의 토큰으로 호출 → DB의 RLS 정책이 본인 노트만 허용
 async function dbFetch(path, opts = {}, retry = true) {
   const token = await getAccessToken();
+  const { headers, ...rest } = opts;
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...rest,
     headers: {
       'apikey': SUPABASE_KEY,
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json',
       'Prefer': 'return=representation',
+      ...headers,
     },
-    ...opts,
   });
   if (res.status === 401 && retry) {
     await refreshSession();
@@ -22,7 +24,8 @@ async function dbFetch(path, opts = {}, retry = true) {
   }
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   if (res.status === 204) return null;
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 // 휴지통에 있는 노트(deleted_at이 있는 행)도 함께 불러옴 — 앱에서 목록과 휴지통으로 나눔
@@ -53,3 +56,26 @@ export async function patchNote(id, data, { keepalive = false, expectedUpdatedAt
   return r;
 }
 export async function removeNoteDB(id)    { await dbFetch(`${TABLE}?id=eq.${id}`, { method:'DELETE' }); }
+
+// ─── 버전 기록 (note-versions.sql) ───
+// 저장할 때 서버가 바뀌기 전 내용을 10분에 한 번씩 남기고, 앱은 충돌·복구 직전에 직접 남김
+const VERSIONS = 'note_versions';
+export async function loadVersions(noteId) {
+  return (await dbFetch(`${VERSIONS}?note_id=eq.${noteId}&select=id,title,content,created_at&order=created_at.desc`)) || [];
+}
+export async function addVersion(noteId, { title, content }) {
+  await dbFetch(VERSIONS, {
+    method: 'POST',
+    headers: { 'Prefer': 'return=minimal' },
+    body: JSON.stringify({ note_id: noteId, title: title || '', content: content || '' }),
+  });
+}
+// 이미지 정리용: 기록 중 이미지가 들어 있는 본문만
+export async function loadVersionImageContents() {
+  const rows = (await dbFetch(`${VERSIONS}?select=content&content=like.*note-image:*`)) || [];
+  return rows.map(r => r.content || '');
+}
+// 버전 기록 테이블이 아직 없을 때 (SQL을 실행하기 전)
+export function versionsMissing(e) {
+  return /PGRST205|42P01/.test(String(e?.message || ''));
+}

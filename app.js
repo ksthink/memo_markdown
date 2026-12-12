@@ -3,7 +3,8 @@ import {
   getEmoji, listItemBlockConfig,
 } from './milkdown-crepe.bundle.js';
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY } from './auth.js';
-import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
+import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError, addVersion, loadVersionImageContents, versionsMissing } from './db.js';
+import { initHistory } from './history.js';
 import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport, listMyImages, findOrphanImages } from './storage.js';
 import { makeZip } from './zip.js';
 import { orderedMarker } from './list-marker.js';
@@ -1221,8 +1222,15 @@ async function writeMine(id, mine, exists) {
   return row;
 }
 
+// 충돌 창에서 고르면 한쪽 내용이 사라지므로, 고르기 직전에 버린 쪽을 버전 기록에 남김 (실패해도 고르기는 진행)
+async function keepAsVersion(noteId, side) {
+  try { await addVersion(noteId, side); }
+  catch (e) { if (!versionsMissing(e)) console.error('버전 기록 실패', e); }
+}
+
 async function keepMine(note, mine, server) {
   const oldId = note.id;
+  if (server) await keepAsVersion(oldId, server); // 다른 기기 내용
   const row = await writeMine(oldId, mine, !!server);
   Object.assign(note, row);                       // 지워졌던 노트면 새 id를 받음
   if (currentNoteId === oldId) currentNoteId = row.id;
@@ -1232,6 +1240,7 @@ async function keepMine(note, mine, server) {
 }
 
 async function keepTheirs(note, mine, server, state) {
+  if (server) await keepAsVersion(note.id, mine); // 이 기기 내용
   if (state === 'changed') {
     Object.assign(note, server);
     putNote(note);
@@ -1461,6 +1470,7 @@ async function selectNote(id) {
   setSaveStatus('saved');
   renderNoteList();
   setTimeout(() => { applyHashtagHighlight(); setupImageResizeGrips(); buildToc(); }, 300);
+  versionPanel.noteChanged();
 }
 
 function closeEditor() {
@@ -1471,6 +1481,7 @@ function closeEditor() {
   emptyEditor.style.display = 'flex';
   if (crepe && editorReady) crepe.editor.action(replaceAll(''));
   setSaveStatus('unsaved');
+  versionPanel.noteChanged();
 }
 
 function deletedColumnMissing(e) {
@@ -1539,11 +1550,18 @@ async function purgeNotes(ids, { quiet = false } = {}) {
 async function cleanupImages(removedContents) {
   try {
     const remaining = await loadNotes();
-    const paths = unusedImagePaths(removedContents, remaining.map(n => n.content || ''));
+    const kept = await versionImageContents();
+    const paths = unusedImagePaths(removedContents, [...remaining.map(n => n.content || ''), ...kept]);
     if (paths.length) await deleteImages(paths);
   } catch (e) {
     console.error('이미지 정리 실패', e);
   }
+}
+
+// 버전 기록에 남은 본문이 쓰는 이미지는 지우지 않음 (기록에서 복구할 수 있으므로)
+async function versionImageContents() {
+  try { return await loadVersionImageContents(); }
+  catch (e) { if (versionsMissing(e)) return []; throw e; }
 }
 
 async function emptyTrash() {
@@ -1559,7 +1577,8 @@ async function cleanupOrphanImages(allNotes) {
   const key = `md_img_cleanup_${currentUserId()}`;
   if (Date.now() - Number(localStorage.getItem(key) || 0) < IMAGE_CLEANUP_DAYS * 86400000) return;
   try {
-    const orphans = findOrphanImages(await listMyImages(), allNotes.map(n => n.content || ''));
+    const kept = await versionImageContents();
+    const orphans = findOrphanImages(await listMyImages(), [...allNotes.map(n => n.content || ''), ...kept]);
     if (orphans.length) await deleteImages(orphans);
     localStorage.setItem(key, String(Date.now()));
   } catch (e) {
@@ -1775,6 +1794,48 @@ function renderShortcuts(os) {
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 renderShortcuts(isMac ? 'mac' : 'win');
 document.querySelectorAll('.kbd-os-btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); renderShortcuts(b.dataset.os); }));
+
+// ─── 버전 기록 ─────────────────────────────────────────────
+// 고른 기록으로 되돌림. 되돌리기 전 지금 내용을 기록에 남겨서 복구도 다시 되돌릴 수 있음
+async function restoreVersion(v) {
+  const note = notes.find(n => n.id === currentNoteId);
+  if (!note || !crepe || !editorReady) return false;
+  if (conflictPending.has(note.id)) { showToast('저장 충돌을 먼저 정리해 주세요.'); return false; }
+  if (!navigator.onLine) { showToast('인터넷에 연결된 뒤 복구할 수 있어요.'); return false; }
+  syncFromEditor();
+  await addVersion(note.id, { title: noteTitle.value, content: note.content || '' });
+  const display = await toDisplayMarkdown(v.content || '');
+  if (currentNoteId !== note.id) return false;
+  clearTimeout(saveTimer); saveTimer = null;
+  note.title = v.title || '';
+  noteTitle.value = note.title;
+  crepe.editor.action(replaceAll(display));
+  try { note.content = editorMarkdown(); } catch { note.content = v.content || ''; }
+  dirty = true;
+  setSaveStatus('unsaved');
+  schedulePending();
+  updateCharCount();
+  await saveCurrentNote();
+  renderNoteList();
+  setTimeout(() => { applyHashtagHighlight(); setupImageResizeGrips(); buildToc(); }, 300);
+  showToast(`${formatKoreanFull(v.created_at)} 버전으로 복구했어요.`);
+  return true;
+}
+
+const versionPanel = initHistory({
+  currentNote: () => (currentNoteId ? notes.find(n => n.id === currentNoteId) || null : null),
+  currentContent: () => {
+    const note = notes.find(n => n.id === currentNoteId);
+    if (!note) return null;
+    let content = note.content || '';
+    try { if (crepe && editorReady) content = editorMarkdown(); } catch {}
+    return { title: noteTitle.value, content };
+  },
+  restore: restoreVersion,
+  toast: showToast,
+  formatFull: formatKoreanFull,
+  formatAgo: formatRelative,
+});
 
 const helpBtn = document.getElementById('help-btn');
 const helpPopup = document.getElementById('help-popup');
