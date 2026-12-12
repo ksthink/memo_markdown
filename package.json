@@ -6,11 +6,14 @@
   "description": "브라우저 기반 마크다운 WYSIWYG 노트 에디터",
   "scripts": {
     "bundle": "esbuild vendor/milkdown-crepe.patched.js --minify --format=esm --legal-comments=eof --outfile=milkdown-crepe.bundle.js",
-    "bundle:upstream": "esbuild build-entry.js --bundle --format=esm --outfile=vendor/milkdown-crepe.upstream.js",
+    "bundle:upstream": "esbuild build-entry.js --bundle --format=esm --outfile=vendor/milkdown-crepe.upstream.js && node vendor/apply-ime-patch.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@milkdown/crepe": "^7.20.0",
+    "@milkdown/crepe": "^7.25.0",
+    "@milkdown/kit": "^7.25.0",
+    "@milkdown/plugin-diff": "^7.25.0",
+    "@milkdown/plugin-emoji": "^7.25.0",
     "esbuild": "^0.28.0"
   }
 }

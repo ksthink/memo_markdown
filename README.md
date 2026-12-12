@@ -33,6 +33,10 @@ Supabase를 백엔드로 활용해 별도 서버 구축 없이 노트를 클라�
 | **Heading / Blockquote Backspace 수정** | 제목 또는 인용문 맨 앞에서 Backspace 시 **바로 본문(paragraph)으로 변환** |
 | **이미지 리사이즈** | 에디터 내 이미지에 커스텀 리사이즈 그립 핸들 표시, 드래그로 크기 조절 |
 | **TOC (목차) 오버레이** | 에디터 우측에 H1~H6 기반 목차 자동 생성. 스크롤 연동 활성 표시 + 클릭 이동 |
+| **이모지** | `:smile:` 처럼 콜론 사이에 이름을 치면 😄 기기 이모지로 바뀜 (이미지가 아닌 글자라 내보내기에도 그대로) |
+| **링크 바로 만들기** | `[글자](https://주소)` 를 치면 바로 링크로 바뀜. 링크 위에 올리면 나오는 복사 버튼으로 주소 복사 |
+| **번호 목록 모양** | 단계마다 `1.` → `가.` → `①` 순서로 표시 (저장되는 마크다운은 그대로 `1.`) |
+| **수식 글꼴** | KaTeX 글꼴을 앱에 함께 담아(`fonts/`) 수식이 제 모양으로 보임 |
 | **Obsidian 호환 내보내기** | `<br />` 태그를 `\n`으로 자동 치환하여 순수 마크다운 호환성 보장 |
 
 ### 노트 관리
@@ -44,6 +48,7 @@ Supabase를 백엔드로 활용해 별도 서버 구축 없이 노트를 클라�
 | **해시태그 모아보기** | 본문에 `#태그` 입력 시 자동 하이라이트, 사이드바에서 전체 태그 목록 확인 및 필터링 (빈도수 표시) |
 | **마크다운 내보내기** | 노트 목록에서 우클릭 → `.txt` 파일로 마크다운 원문 다운로드 |
 | **한국 시간(KST) 표시** | 노트 목록에 생성일·수정일을 KST 기준 표시 (상대 시간 지원: "방금 전", "N분 전", "N시간 전") |
+| **골라 합치기** | 다른 기기와 저장이 겹치면 충돌 창에서 선택. 이 기기 내용 위에 다른 기기와 다른 부분이 덩어리별로 표시되고 ✓(다른 기기 것 받기) / ✕(이 기기 것 두기)로 고름. 다 고르거나 `완료`를 누르면 저장 (`모두 받기`는 남은 덩어리를 모두 다른 기기 것으로) |
 | **컨텍스트 메뉴** | 노트 아이템 우클릭 시 "마크다운 내보내기", "삭제" 메뉴 제공 |
 
 ### 사용자 계정
@@ -100,14 +105,29 @@ memyo는 **CSS Custom Highlight API** (`CSS.highlights`)를 사용하여 에디�
 
 | 단축키 | 동작 |
 |--------|------|
-| `Ctrl + N` (`⌘ + N`) | 새 노트 생성 |
+| `Ctrl + N` (`⌘ + N`) | 새 노트 생성 (브라우저가 먼저 가로채는 경우가 많아 도움말에는 넣지 않음) |
 | `Ctrl + S` (`⌘ + S`) | 즉시 저장 (디바운스 취소 후 바로 저장) |
 | `Escape` | 집중 모드 해제 |
 | `Enter` (로그인 화면) | 로그인 확인 |
 
-### 마크다운 에디터 단축키
+### 에디터 단축키
 
-Milkdown / ProseMirror 기본 단축키가 모두 지원됩니다:
+도움말(`?`)에서 Windows / Mac 표기를 골라 볼 수 있습니다 (처음엔 쓰는 기기에 맞춰 표시).
+
+| Windows | Mac | 동작 |
+|---------|-----|------|
+| `Ctrl+B` / `Ctrl+I` / `Ctrl+E` | `⌘B` / `⌘I` / `⌘E` | 굵게 / 기울임 / 인라인 코드 |
+| `Ctrl+Alt+X` | `⌘⌥X` | 취소선 |
+| `Ctrl+Alt+0` | `⌘⌥0` | 본문 |
+| `Ctrl+Alt+1` ~ `6` | `⌘⌥1` ~ `6` | 제목 1 ~ 6 |
+| `Ctrl+Alt+7` / `8` | `⌘⌥7` / `8` | 번호 목록 / 글머리 기호 |
+| `Ctrl+Shift+B` | `⌘⇧B` | 인용문 |
+| `Ctrl+Alt+C` | `⌘⌥C` | 코드 블록 |
+| `Tab` / `Shift+Tab` | `Tab` / `⇧Tab` | 목록 들여쓰기 / 내어쓰기, 표 다음 / 이전 칸 |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | `⌘Z` / `⌘⇧Z` | 되돌리기 / 다시 하기 |
+| `Shift+Enter` | `⇧Enter` | 줄바꿈 |
+
+입력하면서 바뀌는 마크다운:
 
 | 입력 | 결과 |
 |------|------|
@@ -121,6 +141,8 @@ Milkdown / ProseMirror 기본 단축키가 모두 지원됩니다:
 | `*italic*` | *기울임* |
 | `~~strike~~` | ~~취소선~~ |
 | `---` | 구분선 |
+| `[글자](https://…)` | 링크 |
+| `:smile:` | 😄 |
 
 ---
 
@@ -128,7 +150,7 @@ Milkdown / ProseMirror 기본 단축키가 모두 지원됩니다:
 
 | 구분 | 기술 | 버전 |
 |------|------|------|
-| **에디터 엔진** | [Milkdown Crepe](https://milkdown.dev/) (ProseMirror 기반) | v7.20+ |
+| **에디터 엔진** | [Milkdown Crepe](https://milkdown.dev/) (ProseMirror 기반) | v7.25 |
 | **백엔드 / DB** | [Supabase](https://supabase.com/) (PostgreSQL + REST API) | — |
 | **번들러** | [esbuild](https://esbuild.github.io/) (`milkdown-crepe.bundle.js` 재빌드 전용) | v0.28+ |
 | **프론트엔드** | Vanilla HTML / CSS / JS (정적 파일, 프레임워크·빌드 없음) | ES Modules |
@@ -155,10 +177,13 @@ memyo/
 ├── 1.png / 2.png / 3.png       # 로그인 화면 고양이 이미지 (login-anim.js가 교체)
 ├── setting.svg                 # 설정(톱니바퀴) 아이콘
 ├── milkdown-crepe.bundle.js    # 배포용 에디터 번들 (압축본, `npm run bundle` 출력)
-├── vendor/milkdown-crepe.patched.js # 한글 IME 패치가 들어간 번들 원본 (배포 제외)
+├── vendor/apply-ime-patch.mjs  # npm 원본 번들에 패치 적용 (한글 슬래시 메뉴, 지우기만 한 변경 ✕)
+├── vendor/milkdown-crepe.patched.js # 패치가 들어간 번들 원본 (배포 제외)
+├── list-marker.js              # 번호 목록 단계별 표시 (1. → 가. → ①)
+├── fonts/                      # KaTeX 수식 글꼴 (woff2)
 ├── milkdown-common.css         # Milkdown 에디터 공통 테마 CSS (~2000줄)
 ├── milkdown-frame-dark.css     # Milkdown 다크/라이트 모드 CSS 변수 오버라이드
-├── build-entry.js              # esbuild 엔트리 포인트 (3줄)
+├── build-entry.js              # esbuild 엔트리 포인트 (에디터 + 합치기·이모지·목록 설정 내보내기)
 ├── package.json                # npm 의존성과 스크립트 (bundle, test)
 ├── tests/modules.test.mjs      # auth.js / db.js 단위 테스트
 ├── vercel.json                 # Vercel 배포 설정: 보안 헤더 (CSP 등)
@@ -213,7 +238,7 @@ export { editorViewCtx } from '@milkdown/core';
 npm install
 ```
 
-> `@milkdown/crepe` v7.20+ 와 `esbuild` v0.28+ 가 설치됩니다.
+> `@milkdown/crepe` 7.25 (`@milkdown/kit`, `@milkdown/plugin-diff`, `@milkdown/plugin-emoji` 같은 버전) 와 `esbuild` v0.28+ 가 설치됩니다.
 
 ### 2단계: JS 번들 빌드
 
@@ -223,9 +248,9 @@ npm install
 npm run bundle
 ```
 
-> 출력: `milkdown-crepe.bundle.js` (~2.7MB, gzip ~0.9MB)  
+> 출력: `milkdown-crepe.bundle.js` (~3.1MB)  
 > ⚠️ 이미 빌드된 번들이 포함되어 있으므로, 수정하지 않았다면 이 단계는 건너뛸 수 있습니다.  
-> ⚠️ `npm run bundle:upstream`은 npm 패키지로 원본을 새로 만들지만 **한글 슬래시 메뉴 패치가 사라집니다.** Milkdown을 올릴 때만 쓰고, 패치를 다시 적용한 뒤 `npm run bundle`을 실행하세요.
+> Milkdown을 올렸거나 `build-entry.js`를 고쳤다면 `npm run bundle:upstream`(npm 원본 생성 → `vendor/apply-ime-patch.mjs`로 패치) 뒤 `npm run bundle`을 실행하세요. 패치 위치를 못 찾으면 실패하니, 그때는 패치 스크립트의 기준 문자열을 새 버전에 맞게 고칩니다.
 
 ### 3단계: Supabase 설정
 
@@ -648,8 +673,14 @@ Failed to resolve module specifier "milkdown-crepe.bundle.js"
 `build-entry.js`를 수정했거나 Milkdown 버전을 업그레이드한 경우:
 
 ```bash
-npx esbuild build-entry.js --bundle --format=esm --outfile=milkdown-crepe.bundle.js
+npm run bundle:upstream
 ```
+
+```bash
+npm run bundle
+```
+
+> `milkdown-common.css`는 `@milkdown/crepe/lib/theme/common/style.css`를 esbuild로 묶은 것입니다 (AI 기능 CSS 제외).
 
 ---
 

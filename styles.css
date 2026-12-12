@@ -166,8 +166,9 @@ html, body {
 .conflict-snippet { flex: 1; font-size: 0.8rem; line-height: 1.5; word-break: break-all; }
 .conflict-meta { font-size: 0.7rem; color: var(--text-muted); }
 .conflict-card.gone .conflict-snippet { color: var(--text-muted); font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+.conflict-links { display: flex; justify-content: center; gap: 18px; margin-top: 14px; }
 .conflict-both {
-  display: block; margin: 14px auto 0; padding: 0; border: none; background: none; cursor: pointer;
+  display: block; margin: 0; padding: 0; border: none; background: none; cursor: pointer;
   color: var(--text-secondary); font-family: var(--font); font-size: 0.75rem; text-decoration: underline;
 }
 .conflict-both:hover:not(:disabled) { color: var(--text-primary); }
@@ -1290,3 +1291,26 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
   transition: transform 0.2s;
 }
 
+
+/* ─── 충돌 골라 합치기: 다른 기기의 변경을 덩어리별로 ✓(받기)/✕(버리기) ─── */
+#merge-bar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
+  background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-family: var(--font);
+}
+#merge-bar[hidden] { display: none; }
+#merge-count { min-width: 1.6em; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); }
+#merge-bar button {
+  border: 1px solid var(--border); background: var(--bg-primary); color: var(--text-primary);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.78rem; cursor: pointer;
+}
+#merge-bar #merge-done { background: var(--text-primary); color: var(--bg-primary); border-color: var(--text-primary); }
+#milkdown-editor .milkdown .milkdown-diff-controls button { font-size: 0.8rem; padding: 2px 7px; }
+
+/* 도움말 단축키: Windows / Mac 전환 */
+.kbd-os { display: inline-flex; gap: 2px; padding: 2px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 8px; }
+.kbd-os-btn { border: none; background: none; color: var(--text-secondary); font: inherit; font-size: 0.75rem; padding: 3px 10px; border-radius: 6px; cursor: pointer; }
+.kbd-os-btn.active { background: var(--text-primary); color: var(--bg-primary); }
+.kbd-table .kbd-group td { padding-top: 10px; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); border: none; }
+.kbd-table td[data-keys] { white-space: nowrap; }

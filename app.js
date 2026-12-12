@@ -1,8 +1,13 @@
-import { Crepe, replaceAll, editorViewCtx } from './milkdown-crepe.bundle.js';
+import {
+  Crepe, replaceAll, editorViewCtx, callCommand, $inputRule, InputRule,
+  diff, diffComponent, diffComponentConfig, startDiffReviewCmd, acceptAllDiffsCmd, clearDiffReviewCmd, getPendingChanges, diffPluginKey,
+  getEmoji, listItemBlockConfig,
+} from './milkdown-crepe.bundle.js';
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError } from './db.js';
 import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport, listMyImages, findOrphanImages } from './storage.js';
 import { makeZip } from './zip.js';
+import { orderedMarker } from './list-marker.js';
 import { conflictCopyTitle, diffSnippets, plainText, shortStamp } from './conflict.js';
 
 // ─── THEME TOGGLE ─────────────────────────────────────────
@@ -702,6 +707,45 @@ document.getElementById('focus-btn').addEventListener('click', () => {
 });
 
 // ─── EDITOR ───────────────────────────────────────────────
+function setupEditorExtras(editor) {
+  editor
+    .config(ctx => {
+      // 번호 목록 모양 (Crepe 기본 그리기 함수를 감싸서 번호 목록만 바꿈)
+      const prev = ctx.get(listItemBlockConfig.key);
+      ctx.set(listItemBlockConfig.key, {
+        ...prev,
+        renderLabel: props => (props.listType === 'ordered' && props.checked == null)
+          ? orderedMarker(props.label, props.depth)
+          : prev.renderLabel(props),
+      });
+      // 충돌 합치기의 덩어리별 버튼
+      ctx.update(diffComponentConfig.key, cfg => ({
+        ...cfg, acceptLabel: '✓', rejectLabel: '✕', customBlockTypes: ['table', 'image-block', 'code_block'],
+      }));
+    })
+    .use(emojiInputRule)
+    .use(linkInputRule)
+    .use(diff)
+    .use(diffComponent);
+}
+
+// :이름: → 이모지 문자 (예: :smile: → 😄). 이미지가 아닌 기기 기본 이모지라 외부 요청이 없음
+const emojiInputRule = $inputRule(() => new InputRule(/:([a-z0-9_+-]+):$/, (state, match, start, end) => {
+  const emoji = getEmoji(match[1]);
+  if (!emoji) return null;
+  return state.tr.insertText(emoji, start, end);
+}));
+
+// [글자](주소) 를 치면 바로 링크로 (닫는 괄호를 칠 때)
+const linkInputRule = $inputRule(() => new InputRule(/\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^)\s]+)\)$/, (state, match, start, end) => {
+  const link = state.schema.marks.link;
+  if (!link) return null;
+  const [, text, href] = match;
+  return state.tr
+    .replaceWith(start, end, state.schema.text(text, [link.create({ href })]))
+    .removeStoredMark(link);
+}));
+
 async function initEditor() {
   crepe = new Crepe({
     root: document.getElementById('milkdown-editor'),
@@ -710,6 +754,10 @@ async function initEditor() {
     featureConfigs: {
       // 편집기 자체의 회색 가상 커서는 끄고, 직접 그리는 굵은 커서(#custom-caret)만 보여 줌
       cursor: { virtual: false },
+      'link-tooltip': {
+        inputPlaceholder: '링크 붙여넣기',
+        onCopyLink: () => showToast('링크를 복사했어요.'),
+      },
       'block-edit': {
         textGroup: {
           label: '텍스트',
@@ -763,6 +811,7 @@ async function initEditor() {
     },
   });
 
+  setupEditorExtras(crepe.editor);
   await crepe.create();
   editorReady = true;
   document.querySelector('#milkdown-editor .ProseMirror')?.setAttribute('spellcheck', 'false');
@@ -1067,6 +1116,7 @@ const conflictTitle  = document.getElementById('conflict-title');
 const conflictMine   = document.getElementById('conflict-mine');
 const conflictTheirs = document.getElementById('conflict-theirs');
 const conflictBoth   = document.getElementById('conflict-both');
+const conflictMerge  = document.getElementById('conflict-merge');
 const conflictError  = document.getElementById('conflict-error');
 let conflictQueue = Promise.resolve(); // 여러 노트가 충돌하면 하나씩 차례로 물어봄
 
@@ -1115,8 +1165,9 @@ async function runConflict(note, mine, server, { fromEditor = false } = {}) {
     ? { snippet: snip.theirs, meta: `${shortStamp(new Date(server.updated_at))} · ${plainText(server.content).length}자` }
     : { snippet: state === 'trashed' ? '🗑' : '✕', meta: server ? shortStamp(new Date(server.deleted_at)) : '', gone: true });
   conflictBoth.hidden = state === 'deleted';
+  conflictMerge.hidden = state !== 'changed' || !editorReady; // 둘 다 내용이 있을 때만 합칠 수 있음
   conflictError.textContent = '';
-  [conflictMine, conflictTheirs, conflictBoth].forEach(b => { b.disabled = false; });
+  [conflictMine, conflictTheirs, conflictBoth, conflictMerge].forEach(b => { b.disabled = false; });
   if (currentNoteId === note.id) setSaveStatus('unsaved'); // 고를 때까지는 저장되지 않은 상태
   conflictDialog.showModal();
   conflictMine.focus();
@@ -1128,23 +1179,84 @@ async function runConflict(note, mine, server, { fromEditor = false } = {}) {
       conflictMine.onclick = pick('mine');
       conflictTheirs.onclick = pick('theirs');
       conflictBoth.onclick = pick('both');
+      conflictMerge.onclick = pick('merge');
     });
-    [conflictMine, conflictTheirs, conflictBoth].forEach(b => { b.disabled = true; });
+    [conflictMine, conflictTheirs, conflictBoth, conflictMerge].forEach(b => { b.disabled = true; });
     try {
       if (choice === 'mine') await keepMine(note, mine, server);
       else if (choice === 'theirs') await keepTheirs(note, mine, server, state);
+      else if (choice === 'merge') { conflictDialog.close(); mine = await mergeReview(note, mine, server); }
       else await keepBoth(note, mine, server, state);
       break;
     } catch (e) {
       console.error(e);
+      if (!conflictDialog.open) conflictDialog.showModal(); // 합치다 실패하면 다시 고르게 함
       conflictError.textContent = e.message;
-      [conflictMine, conflictTheirs, conflictBoth].forEach(b => { b.disabled = false; });
+      [conflictMine, conflictTheirs, conflictBoth, conflictMerge].forEach(b => { b.disabled = false; });
     }
   }
   conflictDialog.close();
   clearDraft(note.id);
   renderNoteList();
   if (hashtagPanel.classList.contains('active')) renderHashtags();
+}
+
+// ─── 골라 합치기 ───────────────────────────────────────────
+// 에디터에 이 기기 내용을 두고, 다른 기기의 변경을 덩어리별로 표시 → ✓ 받기 / ✕ 버리기 → 완료하면 저장
+const mergeBar   = document.getElementById('merge-bar');
+const mergeCount = document.getElementById('merge-count');
+let mergeActive = false;
+
+function pendingMergeCount() {
+  let n = 0;
+  crepe.editor.action(ctx => {
+    const st = diffPluginKey.getState(ctx.get(editorViewCtx).state);
+    n = st?.active ? getPendingChanges(st).length : 0;
+  });
+  return n;
+}
+
+async function mergeReview(note, mine, server) {
+  // 합칠 노트를 이 기기 내용으로 에디터에 엶
+  if (currentNoteId !== note.id) {
+    note.content = mine.content; note.title = mine.title;
+    await selectNote(note.id);
+  } else {
+    syncFromEditor();
+    if ((note.content || '') !== (mine.content || '')) crepe.editor.action(replaceAll(await toDisplayMarkdown(mine.content || '')));
+  }
+  noteTitle.value = mine.title || '';
+  setSaveStatus('unsaved');
+  const theirs = await toDisplayMarkdown(server.content || '');
+  crepe.editor.action(callCommand(startDiffReviewCmd.key, theirs));
+
+  mergeActive = true;
+  mergeBar.hidden = false;
+  const update = () => { mergeCount.textContent = String(pendingMergeCount()); };
+  update();
+  const timer = setInterval(update, 250);
+  try {
+    // 완료를 누르거나 남은 변경이 없어질 때까지 기다림 (남은 변경은 이 기기 쪽 그대로)
+    await new Promise(resolve => {
+      const check = setInterval(() => { if (pendingMergeCount() === 0) { clearInterval(check); resolve(); } }, 250);
+      document.getElementById('merge-done').onclick = () => { clearInterval(check); resolve(); };
+      document.getElementById('merge-all').onclick = () => crepe.editor.action(callCommand(acceptAllDiffsCmd.key));
+    });
+  } finally {
+    clearInterval(timer);
+    crepe.editor.action(callCommand(clearDiffReviewCmd.key));
+    mergeBar.hidden = true;
+    mergeActive = false;
+    crepe.editor.action(ctx => ctx.get(editorViewCtx).focus());
+  }
+  const merged = { title: noteTitle.value, content: editorMarkdown() };
+  Object.assign(mine, merged); // 저장이 실패해 다시 고를 때는 합친 내용이 '이 기기' 쪽
+  const row = await writeMine(note.id, merged, true);
+  Object.assign(note, row);
+  putNote(note);
+  markSaved(row.id, row.title, row.content);
+  showToast('합쳤어요.');
+  return merged;
 }
 
 // 로컬 목록에서 노트를 바꿔 끼움 (없으면 맨 앞에 추가)
@@ -1319,6 +1431,7 @@ async function addNote() {
 let selectSeq = 0;
 
 async function selectNote(id) {
+  if (mergeActive && id !== currentNoteId) { showToast('합치기를 먼저 끝내 주세요.'); return; }
   const seq = ++selectSeq;
   const target = notes.find(n => n.id === id);
   if (!target) return;
@@ -1650,6 +1763,25 @@ pwForm.addEventListener('submit', async e => {
 });
 
 // ─── HELP POPUP ─────────────────────────────────────────
+// 단축키 표: 지금 기기에 맞는 쪽(Windows/Mac)을 먼저 보여 주고 전환 가능
+const KEY_LABELS = {
+  win: { Mod: 'Ctrl', Alt: 'Alt', Shift: 'Shift' },
+  mac: { Mod: '⌘', Alt: '⌥', Shift: '⇧' },
+};
+function renderShortcuts(os) {
+  document.querySelectorAll('.kbd-os-btn').forEach(b => b.classList.toggle('active', b.dataset.os === os));
+  document.querySelectorAll('.kbd-table td[data-keys]').forEach(td => {
+    td.replaceChildren(...td.dataset.keys.split('+').flatMap((k, i) => {
+      const kbd = document.createElement('kbd');
+      kbd.textContent = KEY_LABELS[os][k] || k;
+      return i ? [document.createTextNode(os === 'mac' ? '' : '+'), kbd] : [kbd];
+    }));
+  });
+}
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+renderShortcuts(isMac ? 'mac' : 'win');
+document.querySelectorAll('.kbd-os-btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); renderShortcuts(b.dataset.os); }));
+
 const helpBtn = document.getElementById('help-btn');
 const helpPopup = document.getElementById('help-popup');
 const helpPopupClose = document.getElementById('help-popup-close');

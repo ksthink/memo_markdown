@@ -945,9 +945,27 @@ test('editor bundle: minified, built from the patched source, exports what app.j
   assert.match(src, /export\s*\{[^}]*\bas Crepe\b/);
   assert.match(src, /export\s*\{[^}]*\bas replaceAll\b/);
   assert.match(src, /export\s*\{[^}]*\bas editorViewCtx\b/);
-  // 이미지 주소 입력 시 'Fragment is not defined' 오류가 나던 Milkdown 버그 수정이 유지되는지
+  for (const name of ['callCommand', '$inputRule', 'InputRule', 'diff', 'diffComponent', 'diffComponentConfig', 'startDiffReviewCmd',
+    'acceptAllDiffsCmd', 'clearDiffReviewCmd', 'getPendingChanges', 'diffPluginKey', 'getEmoji', 'listItemBlockConfig']) {
+    assert.match(src, new RegExp(`export\\s*\\{[^}]*\\bas ${name.replace('$', '\\$')}\\b`), `bundle exports ${name}`);
+  }
+  // 이미지 주소 입력 시 'Fragment is not defined' 오류가 나던 Milkdown 버그(7.20)가 새 버전에서도 없는지
   const patched = await readFile(new URL('../vendor/milkdown-crepe.patched.js', import.meta.url), 'utf8');
-  assert.ok(!patched.includes('h(Fragment, null'), 'image link preview uses Vue Fragment3, not an undefined Fragment');
+  assert.ok(!patched.includes('h(Fragment, null'), 'image link preview uses the Vue Fragment, not ProseMirror Fragment');
   const size = (await stat(new URL('../milkdown-crepe.bundle.js', import.meta.url))).size;
   assert.ok(size < 3_500_000, `bundle should be minified (got ${size} bytes)`);
+});
+
+// ---------- 번호 목록 모양 ----------
+test('orderedMarker: 1. → 가. → ① by depth, falls back to the number', async () => {
+  const { orderedMarker } = await import('../list-marker.js');
+  assert.equal(orderedMarker('3.', 1), '3.');
+  assert.equal(orderedMarker('1.', 2), '가.');
+  assert.equal(orderedMarker('14.', 2), '하.');
+  assert.equal(orderedMarker('15.', 2), '15.');
+  assert.equal(orderedMarker('2.', 3), '②');
+  assert.equal(orderedMarker('21.', 3), '21.');
+  assert.equal(orderedMarker('2.', 4), '2.');   // 4단계부터 다시 숫자
+  assert.equal(orderedMarker('2)', 2), '나)');
+  assert.equal(orderedMarker('x', 2), 'x');
 });
