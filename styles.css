@@ -1294,8 +1294,8 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
 
 
 /* ─── 충돌 골라 합치기: 다른 기기의 변경을 덩어리별로 ✓(받기)/✕(버리기) ─── */
-#merge-bar {
-  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 60;
+#merge-bar { /* 편집기 위에 한 줄을 차지해 글을 가리지 않음 */
+  align-self: center; flex: none; margin: 8px 0 4px; z-index: 60;
   display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px;
   background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 999px;
   box-shadow: 0 4px 16px rgba(0,0,0,0.18); font-family: var(--font);
