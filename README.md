@@ -188,6 +188,7 @@
 ├── fonts/                     KaTeX 수식 글꼴, 코퍼스 바탕 글꼴 CSS
 ├── 1.png 2.png 3.png          로그인 화면 고양이
 ├── setting.svg                설정 아이콘
+├── metaphr.svg                로그인 화면 로고 (metaphr.dev에서 받음)
 │
 ├── build-entry.js             편집기 번들 진입점 (배포 제외)
 ├── vendor/
