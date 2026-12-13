@@ -43,6 +43,18 @@
       <p class="auth-subtitle" style="margin-top:12px;">제작자 : 송죽동길냥이(@ksthink)</p>
     </div>
 
+    <!-- 비밀번호 찾기 폼 -->
+    <div id="forgot-form" style="display:none;">
+      <div class="login-fields">
+        <input id="forgot-email-input" type="email" placeholder="이메일" aria-label="이메일" autocomplete="email" />
+      </div>
+      <button id="forgot-submit-btn" type="button">비밀번호 찾기</button>
+      <div id="forgot-error" role="alert"></div>
+      <div class="form-switch">
+        <button id="forgot-back-btn" type="button">로그인으로 돌아가기</button>
+      </div>
+    </div>
+
     <!-- 회원가입 폼 -->
     <div id="register-form" style="display:none;">
       <div class="login-fields">
@@ -347,6 +359,14 @@
     <button type="button" class="conflict-both" id="conflict-both">둘 다 남기기</button>
   </div>
   <p class="conflict-error" id="conflict-error" role="alert"></p>
+</dialog>
+
+<!-- 비밀번호 찾기: 메일을 보냈다는 알림 -->
+<dialog id="forgot-dialog" aria-labelledby="forgot-dialog-text">
+  <form method="dialog">
+    <p id="forgot-dialog-text">등록한 이메일 계정으로 안내 메일을 보냈어요.</p>
+    <div class="pw-actions"><button type="submit">확인</button></div>
+  </form>
 </dialog>
 
 <!-- 비밀번호 변경 -->

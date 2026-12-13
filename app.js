@@ -287,37 +287,60 @@ resendBtn.addEventListener('click', async () => {
   }
 });
 
-// 비밀번호 찾기: 이메일 칸에 적힌 주소로 재설정 메일을 보냄
-const forgotBtn = document.getElementById('forgot-btn');
-forgotBtn.dataset.label = forgotBtn.textContent;
-forgotBtn.addEventListener('click', async () => {
-  const email = idInput.value.trim();
+// 비밀번호 찾기: 이메일만 받아 재설정 메일을 보내고 팝업으로 알림
+// (가입하지 않은 이메일이어도 서버가 성공으로 답하므로 화면에서도 구분하지 않음)
+const forgotFormEl     = document.getElementById('forgot-form');
+const forgotEmailInput = document.getElementById('forgot-email-input');
+const forgotSubmitBtn  = document.getElementById('forgot-submit-btn');
+const forgotError      = document.getElementById('forgot-error');
+const forgotDialog     = document.getElementById('forgot-dialog');
+forgotSubmitBtn.dataset.label = forgotSubmitBtn.textContent;
+
+async function doForgot() {
+  if (forgotSubmitBtn.disabled) return;
+  const email = forgotEmailInput.value.trim();
+  forgotError.textContent = '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    showLoginMessage({ error: '비밀번호를 재설정할 이메일을 위 칸에 입력해 주세요.' });
-    idInput.focus();
+    forgotError.textContent = email ? '올바른 이메일 형식이 아니에요.' : '이메일을 입력해 주세요.';
+    forgotEmailInput.focus();
     return;
   }
-  forgotBtn.disabled = true;
+  forgotSubmitBtn.disabled = true;
   try {
     await requestPasswordReset(email);
-    showLoginMessage({ notice: `${email} 로 비밀번호 재설정 메일을 보냈어요.\n메일의 링크를 누르면 새 비밀번호를 정할 수 있어요.\n(가입된 이메일일 때만 메일이 가요)` });
-    cooldown(forgotBtn, '재설정 메일 다시 보내기');
+    cooldown(forgotSubmitBtn, forgotSubmitBtn.dataset.label);
+    forgotDialog.showModal();
   } catch (e) {
-    showLoginMessage({ error: e.message });
-    forgotBtn.disabled = false;
+    forgotError.textContent = e.message;
+    forgotSubmitBtn.disabled = false;
   }
-});
+}
+forgotSubmitBtn.addEventListener('click', doForgot);
+forgotEmailInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doForgot(); } });
+forgotDialog.addEventListener('close', () => showLoginForm());
 
 // 다시 입력을 시작하면 오류 문구를 지움
 [idInput, pwInput].forEach(el => el.addEventListener('input', () => { loginError.textContent = ''; }));
 [regEmailInput, regNicknameInput, regPwInput].forEach(el => el.addEventListener('input', () => { registerError.textContent = ''; }));
+forgotEmailInput.addEventListener('input', () => { forgotError.textContent = ''; });
 
 function showLoginForm() {
   loginFormEl.style.display = '';
   registerFormEl.style.display = 'none';
+  forgotFormEl.style.display = 'none';
   authBox.classList.remove('register-mode');
   authTitle.textContent = 'memyo';
   idInput.focus();
+}
+
+function showForgotForm() {
+  showLoginMessage();
+  loginFormEl.style.display = 'none';
+  forgotFormEl.style.display = '';
+  authTitle.textContent = '비밀번호 찾기';
+  forgotError.textContent = '';
+  forgotEmailInput.value = idInput.value.trim(); // 로그인 칸에 적어 둔 이메일을 이어서 씀
+  forgotEmailInput.focus();
 }
 
 function showRegisterForm() {
@@ -339,6 +362,8 @@ regPwInput.addEventListener('keydown', e => { if (e.key === 'Enter') doRegister(
 
 document.getElementById('show-register-btn').addEventListener('click', showRegisterForm);
 document.getElementById('show-login-btn').addEventListener('click', showLoginForm);
+document.getElementById('forgot-btn').addEventListener('click', showForgotForm);
+document.getElementById('forgot-back-btn').addEventListener('click', showLoginForm);
 
 // ─── STATE ────────────────────────────────────────────────
 let notes = [];              // 목록에 보이는 노트

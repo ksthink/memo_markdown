@@ -132,14 +132,15 @@ html, body {
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
-#login-btn {
+#login-btn, #forgot-submit-btn {
   margin-top: 12px; width: 100%; padding: 11px;
   background: var(--button); color: var(--on-button);
   font-size: 0.92rem; font-weight: 700; font-family: var(--font);
   border: 1.5px solid var(--button); border-radius: 8px; cursor: pointer;
   transition: background 0.15s;
 }
-#login-btn:hover { opacity: 0.85; }
+#login-btn:hover, #forgot-submit-btn:hover { opacity: 0.85; }
+#forgot-submit-btn:disabled { opacity: 0.6; cursor: default; }
 #register-btn {
   margin-top: 12px; width: 100%; padding: 11px;
   background: transparent; color: var(--text-primary);
@@ -148,14 +149,14 @@ html, body {
   transition: background 0.15s, color 0.15s;
 }
 #register-btn:hover { background: var(--accent); color: var(--bg-primary); }
-[data-theme="light"] #login-btn { background: #000000; color: #ffffff; border-color: #000000; }
-[data-theme="light"] #login-btn:hover { background: #333333; border-color: #333333; opacity: 1; }
+[data-theme="light"] #login-btn, [data-theme="light"] #forgot-submit-btn { background: #000000; color: #ffffff; border-color: #000000; }
+[data-theme="light"] #login-btn:hover, [data-theme="light"] #forgot-submit-btn:hover:not(:disabled) { background: #333333; border-color: #333333; opacity: 1; }
 [data-theme="light"] #register-btn { color: var(--accent); }
 [data-theme="light"] #register-btn:hover { color: var(--on-solid); }
-#login-error, #register-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); text-align: center; min-height: 18px; }
+#login-error, #register-error, #forgot-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); text-align: center; min-height: 18px; }
 #register-success { margin-top: 10px; font-size: 0.78rem; color: var(--success); text-align: center; min-height: 18px; }
 #login-notice { margin-top: 10px; font-size: 0.78rem; color: var(--success); text-align: center; line-height: 1.5; }
-#login-notice:empty, #login-error:empty { display: none; }
+#login-notice:empty, #login-error:empty, #forgot-error:empty { display: none; }
 #login-error, #login-notice { line-height: 1.5; white-space: pre-line; }
 #resend-btn {
   display: block; margin: 8px auto 0; padding: 4px 12px; border-radius: 4px; cursor: pointer;
@@ -167,8 +168,7 @@ html, body {
   display: block; margin: 10px auto 0; padding: 0; border: none; background: none; cursor: pointer;
   color: var(--text-muted); font: inherit; font-size: 0.72rem; text-decoration: underline;
 }
-#forgot-btn:hover:not(:disabled) { color: var(--text-primary); }
-#forgot-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+#forgot-btn:hover { color: var(--text-primary); }
 #pw-dialog .pw-hint { margin-top: 6px; font-size: 0.75rem; color: var(--text-secondary); }
 
 /* 저장 충돌 창 */
@@ -206,8 +206,8 @@ html, body {
 .conflict-error { margin-top: 8px; font-size: 0.75rem; color: var(--danger); text-align: center; }
 .conflict-error:empty { display: none; }
 
-/* 비밀번호 변경 창 */
-#pw-dialog {
+/* 비밀번호 변경 창, 비밀번호 찾기 알림 */
+#pw-dialog, #forgot-dialog {
   margin: auto; padding: 22px;
   width: min(320px, calc(100vw - 32px));
   border: 1px solid var(--border); border-radius: 12px;
@@ -215,11 +215,13 @@ html, body {
   font-family: var(--font);
   box-shadow: 0 10px 30px rgba(0,0,0,0.45);
 }
-#pw-dialog::backdrop { background: rgba(0,0,0,0.5); }
+#pw-dialog::backdrop, #forgot-dialog::backdrop { background: rgba(0,0,0,0.5); }
 #pw-dialog h3 { font-size: 1rem; font-weight: 700; }
 #pw-dialog .login-fields { margin-top: 16px; }
 #pw-dialog .login-fields input { letter-spacing: 0.15em; }
 #pw-dialog .login-fields input::placeholder { letter-spacing: normal; }
+#forgot-dialog p { font-size: 0.88rem; line-height: 1.6; word-break: keep-all; }
+#forgot-dialog .pw-actions { margin-top: 16px; }
 #pw-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); min-height: 18px; }
 .pw-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .pw-actions button {
