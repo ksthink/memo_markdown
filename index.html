@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="milkdown-frame-dark.css" />
   <link rel="stylesheet" href="fonts/kopub-batang.css" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="color-schemes.css" />
 </head>
 <body>
 
@@ -115,6 +116,7 @@
       <div class="settings-body">
         <nav class="settings-rail" aria-label="설정 메뉴">
           <button class="settings-tab active" data-pane="font" title="폰트" aria-label="폰트" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/></svg></button>
+          <button class="settings-tab" data-pane="color" title="색상" aria-label="색상"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3s6.5 6.6 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/></svg></button>
           <button class="settings-tab" data-pane="account" title="계정" aria-label="계정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></button>
         </nav>
         <div class="settings-content">
@@ -132,6 +134,19 @@
             <button class="font-item" data-font-key="kopub">코퍼스 바탕</button>
             <button class="font-item" data-font-key="ridi">리디바탕</button>
             <button class="font-item" data-font-key="gangwon">강원교육모두</button>
+          </div>
+          <div class="settings-pane" data-pane="color" hidden>
+            <p class="settings-hint">라이트와 다크에서 쓸 색을 하나씩 골라요. 오른쪽 위 W / D 버튼으로 둘 사이를 오가요.</p>
+            <h3>라이트</h3>
+            <button class="scheme-item" data-mode="light" data-key="default"><span class="scheme-swatch" data-theme="light" aria-hidden="true"></span>기본</button>
+            <button class="scheme-item" data-mode="light" data-key="catppuccin-latte"><span class="scheme-swatch" data-scheme="catppuccin-latte" aria-hidden="true"></span>Catppuccin Latte</button>
+            <button class="scheme-item" data-mode="light" data-key="solarized-light"><span class="scheme-swatch" data-scheme="solarized-light" aria-hidden="true"></span>Solarized Light</button>
+            <button class="scheme-item" data-mode="light" data-key="gruvbox-light"><span class="scheme-swatch" data-scheme="gruvbox-light" aria-hidden="true"></span>Gruvbox Light</button>
+            <h3>다크</h3>
+            <button class="scheme-item" data-mode="dark" data-key="default"><span class="scheme-swatch" data-theme="dark" aria-hidden="true"></span>기본</button>
+            <button class="scheme-item" data-mode="dark" data-key="nord"><span class="scheme-swatch" data-scheme="nord" aria-hidden="true"></span>Nord</button>
+            <button class="scheme-item" data-mode="dark" data-key="dracula"><span class="scheme-swatch" data-scheme="dracula" aria-hidden="true"></span>Dracula</button>
+            <button class="scheme-item" data-mode="dark" data-key="gruvbox-dark"><span class="scheme-swatch" data-scheme="gruvbox-dark" aria-hidden="true"></span>Gruvbox Dark</button>
           </div>
           <div class="settings-pane" data-pane="account" hidden>
             <h3>계정</h3>
@@ -268,6 +283,7 @@
           <li><strong>이미지 리사이즈</strong> — 이미지 우측 하단 그립으로 크기 조절</li>
           <li><strong>마크다운 내보내기</strong> — 노트 우클릭 → 마크다운 내보내기 (이미지가 있으면 이미지 폴더와 함께 zip으로)</li>
           <li><strong>폰트 변경</strong> — 사이드바 하단 톱니바퀴 → 설정의 폰트 메뉴에서 선택</li>
+          <li><strong>색상 변경</strong> — 사이드바 하단 톱니바퀴 → 설정의 색상 메뉴에서 선택</li>
           <li><strong>버전 기록</strong> — 하단 오른쪽 ↺ 버튼 → 기록을 누르면 편집기에 그때 내용이 보이고, [이 버전으로 복구]로 되돌림. 저장할 때 10분마다 남고, 노트마다 최근 30개까지 보관 (바뀐 게 없으면 남기지 않음)</li>
           <li><strong>번호 목록</strong> — 들여쓸수록 <code>1.</code> → <code>가.</code> → <code>①</code> 모양</li>
           <li><strong>링크 복사</strong> — 링크에 마우스를 올리면 뜨는 창의 복사 아이콘</li>

@@ -1,0 +1,175 @@
+/* 색상 테마: Gogh(https://github.com/Gogh-Co/Gogh, MIT)의 터미널 색에서 가져옴.
+   Gogh에 없는 단계(사이드바, 마우스를 올린 색, 테두리)는 배경색과 글자색을 섞어 만들고,
+   읽기 어려운 색은 대비가 나올 때까지 조절함 (기준은 tests/modules.test.mjs).
+   기본 라이트/다크 색은 styles.css에 있음. 테마를 더할 때는 여기, app.js의 SCHEMES, index.html의 버튼을 함께 고침 */
+
+/* Catppuccin Latte — Catppuccin (https://github.com/catppuccin) */
+[data-scheme="catppuccin-latte"] {
+  --bg-primary: #EFF1F5;
+  --bg-secondary: #E4E6EB;
+  --bg-sidebar: #E9EBF0;
+  --bg-hover: #DDDFE6;
+  --bg-active: #D3D5DD;
+  --text-primary: #4C4F69;
+  --text-secondary: #5C5F77;
+  --text-muted: #6C6F85;
+  --accent: #1B5CDC;
+  --accent-hover: #13409A;
+  --border: #CBCDD6;
+  --success: #3A9027;
+  --danger: #D20F39;
+  --solid: #1B5CDC;
+  --on-solid: #EFF1F5;
+  --button: #4C4F69;
+  --on-button: #EFF1F5;
+  --caret: #1B5CDC;
+  --link: #1B5CDC;
+  --link-hover: #13409A;
+  --link-line: #1B5CDC66;
+  --link-line-hover: #1B5CDC99;
+  --code-text: #C10E34;
+}
+
+/* Solarized Light — Ethan Schoonover (https://github.com/altercation/solarized) */
+[data-scheme="solarized-light"] {
+  --bg-primary: #FCF4DC;
+  --bg-secondary: #EFE9D3;
+  --bg-sidebar: #F6EFD8;
+  --bg-hover: #E8E3CF;
+  --bg-active: #DDDAC7;
+  --text-primary: #475B62;
+  --text-secondary: #536870;
+  --text-muted: #708284;
+  --accent: #1E6AB3;
+  --accent-hover: #154A7D;
+  --border: #D4D2C1;
+  --success: #738A05;
+  --danger: #D11C24;
+  --solid: #1E6AB3;
+  --on-solid: #FCF4DC;
+  --button: #475B62;
+  --on-button: #FCF4DC;
+  --caret: #1E6AB3;
+  --link: #1E6AB3;
+  --link-hover: #154A7D;
+  --link-line: #1E6AB366;
+  --link-line-hover: #1E6AB399;
+  --code-text: #BA1A68;
+}
+
+/* Gruvbox Light — morhetz (https://github.com/morhetz) */
+[data-scheme="gruvbox-light"] {
+  --bg-primary: #FBF1C7;
+  --bg-secondary: #EEE4BD;
+  --bg-sidebar: #F4EBC2;
+  --bg-hover: #E6DDB7;
+  --bg-active: #DBD2AE;
+  --text-primary: #3C3836;
+  --text-secondary: #70645A;
+  --text-muted: #897B6D;
+  --accent: #076678;
+  --accent-hover: #054754;
+  --border: #D1C8A7;
+  --success: #79740E;
+  --danger: #9D0006;
+  --solid: #076678;
+  --on-solid: #FBF1C7;
+  --button: #3C3836;
+  --on-button: #FBF1C7;
+  --caret: #076678;
+  --link: #076678;
+  --link-hover: #054754;
+  --link-line: #07667866;
+  --link-line-hover: #07667899;
+  --code-text: #9D0006;
+}
+
+/* Nord — Arctic Ice Studio (https://www.nordtheme.com/) */
+[data-scheme="nord"] {
+  --bg-primary: #2E3440;
+  --bg-secondary: #252A33;
+  --bg-sidebar: #282E38;
+  --bg-hover: #3A404C;
+  --bg-active: #464C58;
+  --text-primary: #D8DEE9;
+  --text-secondary: #AEB4BF;
+  --text-muted: #868C98;
+  --accent: #88C0D0;
+  --accent-hover: #ACD3DE;
+  --border: #4D535E;
+  --success: #A3BE8C;
+  --danger: #C8777F;
+  --solid: #88C0D0;
+  --on-solid: #2E3440;
+  --button: #D8DEE9;
+  --on-button: #2E3440;
+  --caret: #88C0D0;
+  --link: #88C0D0;
+  --link-hover: #ACD3DE;
+  --link-line: #88C0D066;
+  --link-line-hover: #88C0D099;
+  --code-text: #A3BE8C;
+  --codeblock-bg: #252A33;
+  --codeblock-gutter: #20242D;
+  --codeblock-border: #4D535E;
+}
+
+/* Dracula — Dracula (https://draculatheme.com/) */
+[data-scheme="dracula"] {
+  --bg-primary: #282A36;
+  --bg-secondary: #20222B;
+  --bg-sidebar: #232530;
+  --bg-hover: #373843;
+  --bg-active: #454750;
+  --text-primary: #F8F8F2;
+  --text-secondary: #C4C4C3;
+  --text-muted: #6878A8;
+  --accent: #BD93F9;
+  --accent-hover: #D1B3FB;
+  --border: #4D4F58;
+  --success: #50FA7B;
+  --danger: #FF5555;
+  --solid: #BD93F9;
+  --on-solid: #282A36;
+  --button: #F8F8F2;
+  --on-button: #282A36;
+  --caret: #BD93F9;
+  --link: #BD93F9;
+  --link-hover: #D1B3FB;
+  --link-line: #BD93F966;
+  --link-line-hover: #BD93F999;
+  --code-text: #50FA7B;
+  --codeblock-bg: #20222B;
+  --codeblock-gutter: #1C1D26;
+  --codeblock-border: #4D4F58;
+}
+
+/* Gruvbox Dark — morhetz (https://github.com/morhetz) */
+[data-scheme="gruvbox-dark"] {
+  --bg-primary: #282828;
+  --bg-secondary: #202020;
+  --bg-sidebar: #232323;
+  --bg-hover: #363532;
+  --bg-active: #43413B;
+  --text-primary: #EBDBB2;
+  --text-secondary: #A89984;
+  --text-muted: #928374;
+  --accent: #FABD2F;
+  --accent-hover: #FCD16D;
+  --border: #4B4841;
+  --success: #B8BB26;
+  --danger: #FB4934;
+  --solid: #FABD2F;
+  --on-solid: #282828;
+  --button: #EBDBB2;
+  --on-button: #282828;
+  --caret: #FABD2F;
+  --link: #FABD2F;
+  --link-hover: #FCD16D;
+  --link-line: #FABD2F66;
+  --link-line-hover: #FABD2F99;
+  --code-text: #B8BB26;
+  --codeblock-bg: #202020;
+  --codeblock-gutter: #1C1C1C;
+  --codeblock-border: #4B4841;
+}

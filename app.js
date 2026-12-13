@@ -25,8 +25,28 @@ const FONT_MAP    = {
   gangwon: "'GangwonEdu Modu', 'Segoe UI', sans-serif",
 };
 
+// 색상 테마 (색은 color-schemes.css). 라이트와 다크에서 쓸 것을 하나씩 고름
+const SCHEMES = {
+  light: ['catppuccin-latte', 'solarized-light', 'gruvbox-light'],
+  dark: ['nord', 'dracula', 'gruvbox-dark'],
+};
+const SCHEME_KEYS = { light: 'md_scheme_light', dark: 'md_scheme_dark' };
+
+function savedScheme(mode) {
+  const key = localStorage.getItem(SCHEME_KEYS[mode]);
+  return SCHEMES[mode].includes(key) ? key : 'default';
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute('data-theme', theme);
+  const scheme = savedScheme(theme === 'light' ? 'light' : 'dark');
+  if (scheme === 'default') document.documentElement.removeAttribute('data-scheme');
+  else document.documentElement.setAttribute('data-scheme', scheme);
+  document.querySelectorAll('.scheme-item').forEach(btn => {
+    const active = btn.dataset.key === savedScheme(btn.dataset.mode);
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
   themeIcon.textContent = theme === 'light' ? 'W' : 'D';
   themeToggle.title = theme === 'light' ? '다크 모드로 전환' : '라이트 모드로 전환';
   localStorage.setItem(THEME_KEY, theme);
@@ -1718,6 +1738,14 @@ document.querySelectorAll('.font-item').forEach(btn => {
   btn.addEventListener('click', () => {
     applyFont(btn.dataset.fontKey);
     showToast('폰트가 변경되었습니다.');
+  });
+});
+
+// 다른 모드의 테마를 골라도 바로 보이게 그 모드로 바꿈
+document.querySelectorAll('.scheme-item').forEach(btn => {
+  btn.addEventListener('click', () => {
+    localStorage.setItem(SCHEME_KEYS[btn.dataset.mode], btn.dataset.key);
+    applyTheme(btn.dataset.mode);
   });
 });
 

@@ -968,3 +968,34 @@ test('orderedMarker: 1. → 가. → ① by depth, falls back to the number', as
   assert.equal(orderedMarker('2)', 2), '나)');
   assert.equal(orderedMarker('x', 2), 'x');
 });
+
+// ---------- 색상 테마 ----------
+test('color schemes: same list in css/app/settings, same variables, readable contrast', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
+  const [css, app, html] = await Promise.all(['color-schemes.css', 'app.js', 'index.html'].map(read));
+  const schemes = Object.fromEntries([...css.matchAll(/\[data-scheme="([\w-]+)"\] \{([^}]*)\}/g)]
+    .map(([, key, body]) => [key, Object.fromEntries([...body.matchAll(/--([\w-]+): (#\w+);/g)].map(m => [m[1], m[2]]))]));
+  const listed = mode => [...app.match(new RegExp(`${mode}: \\[(.*)\\],`))[1].matchAll(/'([\w-]+)'/g)].map(m => m[1]);
+  const buttons = mode => [...html.matchAll(new RegExp(`data-mode="${mode}" data-key="([\\w-]+)"`, 'g'))].map(m => m[1]);
+  for (const mode of ['light', 'dark']) assert.deepEqual(buttons(mode), ['default', ...listed(mode)]);
+  assert.deepEqual(Object.keys(schemes).sort(), [...listed('light'), ...listed('dark')].sort());
+
+  const lum = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+  for (const mode of ['light', 'dark']) {
+    const names = Object.keys(schemes[listed(mode)[0]]);
+    for (const key of listed(mode)) {
+      const c = schemes[key];
+      assert.deepEqual(Object.keys(c), names, `${key}: variables`);
+      for (const bg of ['bg-primary', 'bg-secondary', 'bg-sidebar']) {
+        for (const [fg, min] of [['text-primary', 4.5], ['text-secondary', 4.5], ['accent', 4.5], ['text-muted', 3], ['danger', 3], ['success', 3]]) {
+          assert.ok(contrast(c[fg], c[bg]) >= min, `${key}: ${fg} on ${bg} is ${contrast(c[fg], c[bg]).toFixed(2)}`);
+        }
+      }
+      assert.ok(contrast(c['on-solid'], c.solid) >= 4.5, `${key}: selected text`);
+    }
+  }
+});

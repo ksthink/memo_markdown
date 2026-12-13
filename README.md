@@ -72,7 +72,8 @@
 | 기능 | 설명 |
 |---|---|
 | 다크 / 라이트 | 오른쪽 위 `D` / `W` 버튼. 선택은 기기에 기억 |
-| 설정 | 사이드바 아래 톱니바퀴를 누르면 노트 목록 자리에 설정 패널이 밀려 나옴. 메뉴: 폰트, 계정(비밀번호 변경) |
+| 색상 | 라이트: 기본, Catppuccin Latte, Solarized Light, Gruvbox Light / 다크: 기본, Nord, Dracula, Gruvbox Dark. 모드마다 하나씩 기억 |
+| 설정 | 사이드바 아래 톱니바퀴를 누르면 노트 목록 자리에 설정 패널이 밀려 나옴. 메뉴: 폰트, 색상, 계정(비밀번호 변경) |
 | 글꼴 | 모나스(기본), 물마루, 이야기, 나눔 스퀘어, 코퍼스 바탕, 리디바탕, 강원교육모두. 크기 기본 / 크게 |
 | 집중 모드 | 사이드바·제목·상태바를 숨기고 글자를 키움. `Esc`로 해제 |
 | 도움말 | 상태바 `?` — 마크다운 문법과 단축키 (Windows / Mac 표기 선택) |
@@ -167,6 +168,7 @@
 ```
 ├── index.html                 화면 마크업 (로그인, 사이드바, 편집기, 도움말, 충돌 창)
 ├── styles.css                 앱 스타일 (다크/라이트, 반응형)
+├── color-schemes.css         색상 테마 6개 (Gogh에서 가져온 색)
 ├── app.js                     화면 동작: 노트 목록, 편집기, 자동 저장·기기 보관, 충돌 처리,
 │                              휴지통, 내보내기, 목차, 해시태그, 설정, 단축키
 ├── auth.js                    로그인·가입·로그아웃, 토큰 갱신, 비밀번호 변경·재설정
@@ -310,3 +312,6 @@ ES 모듈, CSS Custom Highlight API(해시태그 강조), `<dialog>`를 씁니�
 ## 라이선스
 
 저작권은 **송죽동길냥이 (ksthink@ksthink.com)** 에게 있습니다.
+
+색상 테마는 [Gogh](https://github.com/Gogh-Co/Gogh)(MIT, Copyright (c) 2024 Gogh)의 색을 바탕으로 했습니다.
+원작: [Catppuccin](https://github.com/catppuccin), [Solarized](https://github.com/altercation/solarized)(Ethan Schoonover), [Gruvbox](https://github.com/morhetz)(morhetz), [Nord](https://www.nordtheme.com/)(Arctic Ice Studio), [Dracula](https://draculatheme.com/).
