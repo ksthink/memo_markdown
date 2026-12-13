@@ -990,12 +990,14 @@ test('color schemes: same list in css/app/settings, same variables, readable con
     for (const key of listed(mode)) {
       const c = schemes[key];
       assert.deepEqual(Object.keys(c), names, `${key}: variables`);
-      for (const bg of ['bg-primary', 'bg-secondary', 'bg-sidebar']) {
-        for (const [fg, min] of [['text-primary', 4.5], ['text-secondary', 4.5], ['accent', 4.5], ['text-muted', 3], ['danger', 3], ['success', 3]]) {
-          assert.ok(contrast(c[fg], c[bg]) >= min, `${key}: ${fg} on ${bg} is ${contrast(c[fg], c[bg]).toFixed(2)}`);
-        }
+      // WCAG 2.1: 본문·보조 글자 AAA(7), 나머지 글자 AA(4.5)
+      const base = ['bg-primary', 'bg-secondary', 'bg-sidebar'], all = [...base, 'bg-hover', 'bg-active'];
+      const rules = [['text-primary', all, 7], ['text-secondary', base, 7], ['text-muted', all, 4.5], ['accent', all, 4.5],
+        ['danger', all, 4.5], ['success', base, 4.5], ['on-solid', ['solid'], 4.5], ['on-button', ['button'], 7],
+        ['codeblock-muted', ['codeblock-bg', 'codeblock-gutter'], 4.5]];
+      for (const [fg, bgs, min] of rules) for (const bg of bgs) {
+        assert.ok(contrast(c[fg], c[bg]) >= min, `${key}: ${fg} on ${bg} is ${contrast(c[fg], c[bg]).toFixed(2)}, needs ${min}`);
       }
-      assert.ok(contrast(c['on-solid'], c.solid) >= 4.5, `${key}: selected text`);
     }
   }
 });

@@ -1,175 +1,322 @@
-/* 색상 테마: Gogh(https://github.com/Gogh-Co/Gogh, MIT)의 터미널 색에서 가져옴.
-   Gogh에 없는 단계(사이드바, 마우스를 올린 색, 테두리)는 배경색과 글자색을 섞어 만들고,
-   읽기 어려운 색은 대비가 나올 때까지 조절함 (기준은 tests/modules.test.mjs).
+/* 색상 테마: terminalcolors.com에서 고른 터미널 테마의 색을 가져옴. 눈의 피로와 가독성을 먼저 보고,
+   그중 색 계열이 서로 겹치지 않는 것으로 라이트 5개, 다크 5개.
+   원본에 없는 단계(사이드바, 마우스를 올린 색, 테두리)는 배경에 강조색과 글자색을 섞어 만들고,
+   대비가 모자란 색은 기준이 나올 때까지 조절함 (WCAG 2.1):
+     본문·보조 글자 AAA 7:1, 흐린 글자·강조색·코드·버튼 글자 AA 4.5:1 → tests/modules.test.mjs가 검사
    기본 라이트/다크 색은 styles.css에 있음. 테마를 더할 때는 여기, app.js의 SCHEMES, index.html의 버튼을 함께 고침 */
 
-/* Catppuccin Latte — Catppuccin (https://github.com/catppuccin) */
-[data-scheme="catppuccin-latte"] {
-  --bg-primary: #EFF1F5;
-  --bg-secondary: #E4E6EB;
-  --bg-sidebar: #E9EBF0;
-  --bg-hover: #DDDFE6;
-  --bg-active: #D3D5DD;
-  --text-primary: #4C4F69;
-  --text-secondary: #5C5F77;
-  --text-muted: #6C6F85;
-  --accent: #1B5CDC;
-  --accent-hover: #13409A;
-  --border: #CBCDD6;
-  --success: #3A9027;
-  --danger: #D20F39;
-  --solid: #1B5CDC;
-  --on-solid: #EFF1F5;
-  --button: #4C4F69;
-  --on-button: #EFF1F5;
-  --caret: #1B5CDC;
-  --link: #1B5CDC;
-  --link-hover: #13409A;
-  --link-line: #1B5CDC66;
-  --link-line-hover: #1B5CDC99;
-  --code-text: #C10E34;
+/* 흐리게 겹쳐 보이던 글자도 테마에서는 기준 대비를 지키게 함 */
+[data-scheme] #toc-overlay, [data-scheme] #hashtag-panel .tag-count { opacity: 1; }
+/* 코드 블록: 현재 줄 배경을 빼고 줄 번호를 밝게 해 주석과 번호도 기준 대비를 지킴 */
+[data-scheme] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLine { background: transparent !important; }
+[data-scheme] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter { color: #ABB2BF !important; }
+
+/* Neobones (초록) — zenbones-theme, https://github.com/zenbones-theme/zenbones.nvim */
+[data-scheme="neobones-light"] {
+  --bg-primary: #E5EDE6;
+  --bg-secondary: #D3DED2;
+  --bg-sidebar: #DBE4DA;
+  --bg-hover: #D3DDD0;
+  --bg-active: #C7D3C3;
+  --text-primary: #202E18;
+  --text-secondary: #3A4733;
+  --text-muted: #4F5C49;
+  --accent: #3F5A22;
+  --accent-hover: #2C3F18;
+  --border: #B4BFB0;
+  --success: #3F5A22;
+  --danger: #9E3047;
+  --solid: #3F5A22;
+  --on-solid: #E5EDE6;
+  --button: #202E18;
+  --on-button: #E5EDE6;
+  --caret: #3F5A22;
+  --link: #3F5A22;
+  --link-hover: #2C3F18;
+  --link-line: #3F5A2266;
+  --link-line-hover: #3F5A2299;
+  --code-text: #844123;
+  --codeblock-bg: #1C1F25;
+  --codeblock-gutter: #16191E;
+  --codeblock-border: #3A3F4B;
+  --codeblock-muted: #8B95A7;
 }
 
-/* Solarized Light — Ethan Schoonover (https://github.com/altercation/solarized) */
-[data-scheme="solarized-light"] {
-  --bg-primary: #FCF4DC;
-  --bg-secondary: #EFE9D3;
-  --bg-sidebar: #F6EFD8;
-  --bg-hover: #E8E3CF;
-  --bg-active: #DDDAC7;
-  --text-primary: #475B62;
-  --text-secondary: #536870;
-  --text-muted: #708284;
-  --accent: #1E6AB3;
-  --accent-hover: #154A7D;
-  --border: #D4D2C1;
-  --success: #738A05;
-  --danger: #D11C24;
-  --solid: #1E6AB3;
-  --on-solid: #FCF4DC;
-  --button: #475B62;
-  --on-button: #FCF4DC;
-  --caret: #1E6AB3;
-  --link: #1E6AB3;
-  --link-hover: #154A7D;
-  --link-line: #1E6AB366;
-  --link-line-hover: #1E6AB399;
-  --code-text: #BA1A68;
+/* Iceberg (파랑) — cocopon, https://github.com/cocopon/iceberg.vim */
+[data-scheme="iceberg-light"] {
+  --bg-primary: #E8E9EC;
+  --bg-secondary: #D6D9E2;
+  --bg-sidebar: #DDE0E7;
+  --bg-hover: #D3D8E3;
+  --bg-active: #C6CEDE;
+  --text-primary: #33374C;
+  --text-secondary: #3C4054;
+  --text-muted: #525567;
+  --accent: #2D539E;
+  --accent-hover: #1F3A6F;
+  --border: #B7BCCB;
+  --success: #476626;
+  --danger: #9D2A50;
+  --solid: #2D539E;
+  --on-solid: #E8E9EC;
+  --button: #33374C;
+  --on-button: #E8E9EC;
+  --caret: #2D539E;
+  --link: #2D539E;
+  --link-hover: #1F3A6F;
+  --link-line: #2D539E66;
+  --link-line-hover: #2D539E99;
+  --code-text: #7C451F;
+  --codeblock-bg: #1C1F25;
+  --codeblock-gutter: #16191E;
+  --codeblock-border: #3A3F4B;
+  --codeblock-muted: #8B95A7;
 }
 
-/* Gruvbox Light — morhetz (https://github.com/morhetz) */
-[data-scheme="gruvbox-light"] {
-  --bg-primary: #FBF1C7;
-  --bg-secondary: #EEE4BD;
-  --bg-sidebar: #F4EBC2;
-  --bg-hover: #E6DDB7;
-  --bg-active: #DBD2AE;
-  --text-primary: #3C3836;
-  --text-secondary: #70645A;
-  --text-muted: #897B6D;
-  --accent: #076678;
-  --accent-hover: #054754;
-  --border: #D1C8A7;
-  --success: #79740E;
-  --danger: #9D0006;
-  --solid: #076678;
-  --on-solid: #FBF1C7;
-  --button: #3C3836;
-  --on-button: #FBF1C7;
-  --caret: #076678;
-  --link: #076678;
-  --link-hover: #054754;
-  --link-line: #07667866;
-  --link-line-hover: #07667899;
-  --code-text: #9D0006;
+/* Dayfox (보라) — EdenEast, https://github.com/EdenEast/nightfox.nvim */
+[data-scheme="dayfox"] {
+  --bg-primary: #F6F2EE;
+  --bg-secondary: #E7DFE8;
+  --bg-sidebar: #EEE7EC;
+  --bg-hover: #E7DDEA;
+  --bg-active: #DED0E8;
+  --text-primary: #3D2B5A;
+  --text-secondary: #4F3F69;
+  --text-muted: #645579;
+  --accent: #6E33CE;
+  --accent-hover: #4D2490;
+  --border: #CBBDD5;
+  --success: #396847;
+  --danger: #A5222F;
+  --solid: #6E33CE;
+  --on-solid: #F6F2EE;
+  --button: #3D2B5A;
+  --on-button: #F6F2EE;
+  --caret: #6E33CE;
+  --link: #6E33CE;
+  --link-hover: #4D2490;
+  --link-line: #6E33CE66;
+  --link-line-hover: #6E33CE99;
+  --code-text: #8B4402;
+  --codeblock-bg: #1C1F25;
+  --codeblock-gutter: #16191E;
+  --codeblock-border: #3A3F4B;
+  --codeblock-muted: #8B95A7;
 }
 
-/* Nord — Arctic Ice Studio (https://www.nordtheme.com/) */
-[data-scheme="nord"] {
-  --bg-primary: #2E3440;
-  --bg-secondary: #252A33;
-  --bg-sidebar: #282E38;
-  --bg-hover: #3A404C;
-  --bg-active: #464C58;
-  --text-primary: #D8DEE9;
-  --text-secondary: #AEB4BF;
-  --text-muted: #868C98;
-  --accent: #88C0D0;
-  --accent-hover: #ACD3DE;
-  --border: #4D535E;
-  --success: #A3BE8C;
-  --danger: #C8777F;
-  --solid: #88C0D0;
-  --on-solid: #2E3440;
-  --button: #D8DEE9;
-  --on-button: #2E3440;
-  --caret: #88C0D0;
-  --link: #88C0D0;
-  --link-hover: #ACD3DE;
-  --link-line: #88C0D066;
-  --link-line-hover: #88C0D099;
-  --code-text: #A3BE8C;
-  --codeblock-bg: #252A33;
-  --codeblock-gutter: #20242D;
-  --codeblock-border: #4D535E;
+/* Kanagawa Lotus (노랑) — rebelot, https://github.com/rebelot/kanagawa.nvim */
+[data-scheme="kanagawa-lotus"] {
+  --bg-primary: #F2ECBC;
+  --bg-secondary: #EADBB3;
+  --bg-sidebar: #EFE2B6;
+  --bg-hover: #EDD9B0;
+  --bg-active: #EACDA9;
+  --text-primary: #3A3A5E;
+  --text-secondary: #414162;
+  --text-muted: #57566D;
+  --accent: #9E3342;
+  --accent-hover: #6F242E;
+  --border: #D4BEA3;
+  --success: #52653A;
+  --danger: #9E3342;
+  --solid: #9E3342;
+  --on-solid: #F2ECBC;
+  --button: #3A3A5E;
+  --on-button: #F2ECBC;
+  --caret: #9E3342;
+  --link: #9E3342;
+  --link-hover: #6F242E;
+  --link-line: #9E334266;
+  --link-line-hover: #9E334299;
+  --code-text: #3E557E;
+  --codeblock-bg: #1C1F25;
+  --codeblock-gutter: #16191E;
+  --codeblock-border: #3A3F4B;
+  --codeblock-muted: #8B95A7;
 }
 
-/* Dracula — Dracula (https://draculatheme.com/) */
-[data-scheme="dracula"] {
-  --bg-primary: #282A36;
-  --bg-secondary: #20222B;
-  --bg-sidebar: #232530;
-  --bg-hover: #373843;
-  --bg-active: #454750;
-  --text-primary: #F8F8F2;
-  --text-secondary: #C4C4C3;
-  --text-muted: #6878A8;
-  --accent: #BD93F9;
-  --accent-hover: #D1B3FB;
-  --border: #4D4F58;
-  --success: #50FA7B;
-  --danger: #FF5555;
-  --solid: #BD93F9;
-  --on-solid: #282A36;
-  --button: #F8F8F2;
-  --on-button: #282A36;
-  --caret: #BD93F9;
-  --link: #BD93F9;
-  --link-hover: #D1B3FB;
-  --link-line: #BD93F966;
-  --link-line-hover: #BD93F999;
-  --code-text: #50FA7B;
-  --codeblock-bg: #20222B;
-  --codeblock-gutter: #1C1D26;
-  --codeblock-border: #4D4F58;
+/* Seoul256 (회색) — junegunn, https://github.com/junegunn/seoul256.vim */
+[data-scheme="seoul256-light"] {
+  --bg-primary: #DADADA;
+  --bg-secondary: #C7CFCF;
+  --bg-sidebar: #CDD5D5;
+  --bg-hover: #C2D1D1;
+  --bg-active: #B3CBCB;
+  --text-primary: #363636;
+  --text-secondary: #3B3B3B;
+  --text-muted: #525252;
+  --accent: #005C5C;
+  --accent-hover: #004040;
+  --border: #A7B9B9;
+  --success: #005F00;
+  --danger: #870100;
+  --solid: #005C5C;
+  --on-solid: #DADADA;
+  --button: #363636;
+  --on-button: #DADADA;
+  --caret: #005C5C;
+  --link: #005C5C;
+  --link-hover: #004040;
+  --link-line: #005C5C66;
+  --link-line-hover: #005C5C99;
+  --code-text: #87025F;
+  --codeblock-bg: #1C1F25;
+  --codeblock-gutter: #16191E;
+  --codeblock-border: #3A3F4B;
+  --codeblock-muted: #8B95A7;
 }
 
-/* Gruvbox Dark — morhetz (https://github.com/morhetz) */
-[data-scheme="gruvbox-dark"] {
-  --bg-primary: #282828;
-  --bg-secondary: #202020;
-  --bg-sidebar: #232323;
-  --bg-hover: #363532;
-  --bg-active: #43413B;
-  --text-primary: #EBDBB2;
-  --text-secondary: #A89984;
-  --text-muted: #928374;
-  --accent: #FABD2F;
-  --accent-hover: #FCD16D;
-  --border: #4B4841;
-  --success: #B8BB26;
-  --danger: #FB4934;
-  --solid: #FABD2F;
-  --on-solid: #282828;
-  --button: #EBDBB2;
-  --on-button: #282828;
-  --caret: #FABD2F;
-  --link: #FABD2F;
-  --link-hover: #FCD16D;
-  --link-line: #FABD2F66;
-  --link-line-hover: #FABD2F99;
-  --code-text: #B8BB26;
-  --codeblock-bg: #202020;
-  --codeblock-gutter: #1C1C1C;
-  --codeblock-border: #4B4841;
+/* Everforest (초록) — sainnhe, https://github.com/sainnhe/everforest */
+[data-scheme="everforest-dark"] {
+  --bg-primary: #2D353B;
+  --bg-secondary: #272E30;
+  --bg-sidebar: #2B3233;
+  --bg-hover: #374041;
+  --bg-active: #3F4A45;
+  --text-primary: #E8E1D2;
+  --text-secondary: #C8C4B8;
+  --text-muted: #BBB8AE;
+  --accent: #A7C080;
+  --accent-hover: #C1D3A6;
+  --border: #4A524D;
+  --success: #A7C080;
+  --danger: #EDA3A5;
+  --solid: #A7C080;
+  --on-solid: #2D353B;
+  --button: #E8E1D2;
+  --on-button: #2D353B;
+  --caret: #A7C080;
+  --link: #A7C080;
+  --link-hover: #C1D3A6;
+  --link-line: #A7C08066;
+  --link-line-hover: #A7C08099;
+  --code-text: #DBBC7F;
+  --codeblock-bg: #191F23;
+  --codeblock-gutter: #14191C;
+  --codeblock-border: #4A524D;
+  --codeblock-muted: #8B95A7;
+}
+
+/* Nightfox (파랑) — EdenEast, https://github.com/EdenEast/nightfox.nvim */
+[data-scheme="nightfox"] {
+  --bg-primary: #192330;
+  --bg-secondary: #171F2A;
+  --bg-sidebar: #19222F;
+  --bg-hover: #202D3D;
+  --bg-active: #263549;
+  --text-primary: #CDCECF;
+  --text-secondary: #ABAEB1;
+  --text-muted: #9B9EA2;
+  --accent: #759FD7;
+  --accent-hover: #9EBCE3;
+  --border: #324052;
+  --success: #81B29A;
+  --danger: #D98499;
+  --solid: #759FD7;
+  --on-solid: #192330;
+  --button: #CDCECF;
+  --on-button: #192330;
+  --caret: #759FD7;
+  --link: #759FD7;
+  --link-hover: #9EBCE3;
+  --link-line: #759FD766;
+  --link-line-hover: #759FD799;
+  --code-text: #DBC074;
+  --codeblock-bg: #121822;
+  --codeblock-gutter: #0E131B;
+  --codeblock-border: #324052;
+  --codeblock-muted: #8B95A7;
+}
+
+/* Rosé Pine (보라) — Rosé Pine, https://github.com/rose-pine/neovim */
+[data-scheme="rose-pine"] {
+  --bg-primary: #1F1D2E;
+  --bg-secondary: #1D1B2A;
+  --bg-sidebar: #221E2F;
+  --bg-hover: #2C283D;
+  --bg-active: #38324A;
+  --text-primary: #E0DEF4;
+  --text-secondary: #ACAABF;
+  --text-muted: #9E9CB1;
+  --accent: #C4A7E7;
+  --accent-hover: #D6C1EE;
+  --border: #443E56;
+  --success: #9CCFD8;
+  --danger: #ED7B9B;
+  --solid: #C4A7E7;
+  --on-solid: #1F1D2E;
+  --button: #E0DEF4;
+  --on-button: #1F1D2E;
+  --caret: #C4A7E7;
+  --link: #C4A7E7;
+  --link-hover: #D6C1EE;
+  --link-line: #C4A7E766;
+  --link-line-hover: #C4A7E799;
+  --code-text: #F6C177;
+  --codeblock-bg: #161420;
+  --codeblock-gutter: #12101A;
+  --codeblock-border: #443E56;
+  --codeblock-muted: #8B95A7;
+}
+
+/* Noctis Bordo (와인) — Liviu Schera, https://github.com/liviuschera/noctis */
+[data-scheme="noctis-bordo"] {
+  --bg-primary: #272022;
+  --bg-secondary: #241C1F;
+  --bg-sidebar: #291F21;
+  --bg-hover: #36272C;
+  --bg-active: #432D34;
+  --text-primary: #CCBFC3;
+  --text-secondary: #B7AAAE;
+  --text-muted: #A4999C;
+  --accent: #E17DA0;
+  --accent-hover: #EAA4BC;
+  --border: #4C383E;
+  --success: #49E9A6;
+  --danger: #EA7E54;
+  --solid: #E17DA0;
+  --on-solid: #272022;
+  --button: #CCBFC3;
+  --on-button: #272022;
+  --caret: #E17DA0;
+  --link: #E17DA0;
+  --link-hover: #EAA4BC;
+  --link-line: #E17DA066;
+  --link-line-hover: #E17DA099;
+  --code-text: #E4B781;
+  --codeblock-bg: #1B1618;
+  --codeblock-gutter: #161213;
+  --codeblock-border: #4C383E;
+  --codeblock-muted: #8B95A7;
+}
+
+/* Miasma (금색) — xero, https://github.com/xero/miasma.nvim */
+[data-scheme="miasma"] {
+  --bg-primary: #222222;
+  --bg-secondary: #201F1D;
+  --bg-sidebar: #24221E;
+  --bg-hover: #2F2C26;
+  --bg-active: #3B362A;
+  --text-primary: #C8C8B8;
+  --text-secondary: #AFAFA2;
+  --text-muted: #A0A094;
+  --accent: #C9A554;
+  --accent-hover: #D9C087;
+  --border: #443F34;
+  --success: #868E5D;
+  --danger: #CA956D;
+  --solid: #C9A554;
+  --on-solid: #222222;
+  --button: #C8C8B8;
+  --on-button: #222222;
+  --caret: #C9A554;
+  --link: #C9A554;
+  --link-hover: #D9C087;
+  --link-line: #C9A55466;
+  --link-line-hover: #C9A55499;
+  --code-text: #D7C483;
+  --codeblock-bg: #181818;
+  --codeblock-gutter: #131313;
+  --codeblock-border: #443F34;
+  --codeblock-muted: #8B95A7;
 }

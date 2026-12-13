@@ -34,6 +34,7 @@
   --codeblock-bg: #282c34;   /* 코드 블록은 라이트에서도 어두운 배경 */
   --codeblock-gutter: #21252b;
   --codeblock-border: #3a3f4b;
+  --codeblock-muted: #636d83;
   --font: 'MonaS12', 'Segoe UI', sans-serif;
 }
 
@@ -443,6 +444,7 @@ html, body {
 .scheme-swatch::before, .scheme-swatch::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--text-primary); }
 .scheme-swatch::after { background: var(--accent); }
 .scheme-item { display: flex; align-items: center; gap: 10px; }
+.scheme-item small { margin-left: auto; white-space: nowrap; font-size: 0.66rem; font-weight: 400; color: var(--text-muted); }
 .font-item, .scheme-item, .menu-item {
   width: 100%;
   text-align: left;
@@ -1006,7 +1008,7 @@ html, body {
 #milkdown-editor .milkdown .milkdown-code-block .cm-gutters {
   background: var(--codeblock-gutter) !important;
   border-right: 1px solid var(--codeblock-border) !important;
-  color: #636d83 !important;
+  color: var(--codeblock-muted) !important;
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter {
   background: #2c313a !important;
@@ -1026,7 +1028,7 @@ html, body {
   border-left-width: 2px !important;
 }
 #milkdown-editor .milkdown .milkdown-code-block .language-picker {
-  color: #636d83 !important;
+  color: var(--codeblock-muted) !important;
 }
 #milkdown-editor .milkdown .milkdown-code-block .language-picker:hover {
   color: #abb2bf !important;

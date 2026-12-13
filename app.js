@@ -27,8 +27,8 @@ const FONT_MAP    = {
 
 // 색상 테마 (색은 color-schemes.css). 라이트와 다크에서 쓸 것을 하나씩 고름
 const SCHEMES = {
-  light: ['catppuccin-latte', 'solarized-light', 'gruvbox-light'],
-  dark: ['nord', 'dracula', 'gruvbox-dark'],
+  light: ['neobones-light', 'iceberg-light', 'dayfox', 'kanagawa-lotus', 'seoul256-light'],
+  dark: ['everforest-dark', 'nightfox', 'rose-pine', 'noctis-bordo', 'miasma'],
 };
 const SCHEME_KEYS = { light: 'md_scheme_light', dark: 'md_scheme_dark' };
 

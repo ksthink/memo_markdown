@@ -72,7 +72,7 @@
 | 기능 | 설명 |
 |---|---|
 | 다크 / 라이트 | 오른쪽 위 `D` / `W` 버튼. 선택은 기기에 기억 |
-| 색상 | 라이트: 기본, Catppuccin Latte, Solarized Light, Gruvbox Light / 다크: 기본, Nord, Dracula, Gruvbox Dark. 모드마다 하나씩 기억 |
+| 색상 | 라이트: 기본, Neobones, Iceberg, Dayfox, Kanagawa Lotus, Seoul256 / 다크: 기본, Everforest, Nightfox, Rosé Pine, Noctis Bordo, Miasma. 모드마다 하나씩 기억. 기본을 뺀 테마는 WCAG 2.1 대비 기준(본문 AAA, 나머지 글자 AA)에 맞춤 |
 | 설정 | 사이드바 아래 톱니바퀴를 누르면 노트 목록 자리에 설정 패널이 밀려 나옴. 메뉴: 폰트, 색상, 계정(비밀번호 변경) |
 | 글꼴 | 모나스(기본), 물마루, 이야기, 나눔 스퀘어, 코퍼스 바탕, 리디바탕, 강원교육모두. 크기 기본 / 크게 |
 | 집중 모드 | 사이드바·제목·상태바를 숨기고 글자를 키움. `Esc`로 해제 |
@@ -168,7 +168,7 @@
 ```
 ├── index.html                 화면 마크업 (로그인, 사이드바, 편집기, 도움말, 충돌 창)
 ├── styles.css                 앱 스타일 (다크/라이트, 반응형)
-├── color-schemes.css         색상 테마 6개 (Gogh에서 가져온 색)
+├── color-schemes.css         색상 테마 10개 (terminalcolors.com에서 고른 색)
 ├── app.js                     화면 동작: 노트 목록, 편집기, 자동 저장·기기 보관, 충돌 처리,
 │                              휴지통, 내보내기, 목차, 해시태그, 설정, 단축키
 ├── auth.js                    로그인·가입·로그아웃, 토큰 갱신, 비밀번호 변경·재설정
@@ -313,5 +313,5 @@ ES 모듈, CSS Custom Highlight API(해시태그 강조), `<dialog>`를 씁니�
 
 저작권은 **송죽동길냥이 (ksthink@ksthink.com)** 에게 있습니다.
 
-색상 테마는 [Gogh](https://github.com/Gogh-Co/Gogh)(MIT, Copyright (c) 2024 Gogh)의 색을 바탕으로 했습니다.
-원작: [Catppuccin](https://github.com/catppuccin), [Solarized](https://github.com/altercation/solarized)(Ethan Schoonover), [Gruvbox](https://github.com/morhetz)(morhetz), [Nord](https://www.nordtheme.com/)(Arctic Ice Studio), [Dracula](https://draculatheme.com/).
+색상 테마는 [terminalcolors.com](https://terminalcolors.com/)에서 고른 터미널 테마의 색을 바탕으로 했습니다.
+원작: [Neobones](https://github.com/zenbones-theme/zenbones.nvim)(zenbones-theme, MIT), [Iceberg](https://github.com/cocopon/iceberg.vim)(cocopon, MIT), [Dayfox / Nightfox](https://github.com/EdenEast/nightfox.nvim)(EdenEast, MIT), [Kanagawa Lotus](https://github.com/rebelot/kanagawa.nvim)(rebelot, MIT), [Seoul256](https://github.com/junegunn/seoul256.vim)(junegunn, MIT), [Everforest](https://github.com/sainnhe/everforest)(sainnhe, MIT), [Rosé Pine](https://github.com/rose-pine/neovim)(Rosé Pine, MIT), [Noctis Bordo](https://github.com/liviuschera/noctis)(Liviu Schera, MIT), [Miasma](https://github.com/xero/miasma.nvim)(xero, CC0).
