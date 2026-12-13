@@ -276,16 +276,16 @@ html, body {
 }
 .sidebar-header { padding: 16px; border-bottom: 1px solid var(--border); }
 .sidebar-header h1 {
-  font-size: 0.88rem; font-weight: 700; color: var(--text-primary);
-  margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  font-size: 1.2rem; font-weight: 700; color: var(--text-primary);
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
 }
 .sidebar-header h1 .logo {
-  width: 24px; height: 24px;
+  width: 32px; height: 32px;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
 }
 .sidebar-header h1 .logo svg {
-  width: 24px; height: 24px;
+  width: 32px; height: 32px;
   color: var(--text-primary);
 }
 .sidebar-header h1 .logo .cat-filled { display: none; }
