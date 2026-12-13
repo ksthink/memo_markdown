@@ -1091,7 +1091,7 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
 #toc-overlay {
   position: absolute;
   top: 80px;
-  right: 12px;
+  right: max(12px, calc(50% - 590px)); /* 본문 옆에 붙임: 본문 최대 너비의 절반 410px + 목차 너비 180px */
   width: 180px;
   max-height: calc(100vh - 160px);
   overflow-y: auto;
