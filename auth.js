@@ -166,11 +166,15 @@ export async function logoutOthers() {
 
 // 서버에 이 세션이 아직 살아 있는지 확인 — 다른 기기에서 끊었으면 바로 로그아웃
 // (액세스 토큰은 만료 전까지 유효해서 그대로 두면 최대 1시간 동안 계속 쓸 수 있음)
-export async function checkSession() {
+// onUser: 받은 계정 정보와 요청한 시각을 넘겨줌
+export async function checkSession(onUser) {
   const s = getSession();
   if (!s) return true;
   try {
-    await authFetch('user', null, await getAccessToken(), 'GET');
+    const token = await getAccessToken();
+    const requestedAt = Date.now();
+    const user = await authFetch('user', null, token, 'GET');
+    try { onUser?.(user, requestedAt); } catch (e) { console.error(e); }
     return true;
   } catch (e) {
     if (getSession()?.refresh_token !== s.refresh_token) return true; // 그사이 로그아웃·재로그인

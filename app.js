@@ -5,6 +5,7 @@ import {
 import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError, addVersion, loadVersionImageContents, versionsMissing } from './db.js';
 import { initHistory } from './history.js';
+import { savePref, sendPrefs, receivePrefs } from './prefs.js';
 import { uploadImage, toImageRefs, toDisplayMarkdown, toCachedDisplayMarkdown, unusedImagePaths, deleteImages, prepareExport, listMyImages, findOrphanImages } from './storage.js';
 import { makeZip } from './zip.js';
 import { orderedMarker } from './list-marker.js';
@@ -88,6 +89,13 @@ function applyFont(fontKey) {
 }
 
 themeToggle.addEventListener('click', toggleTheme);
+
+// 계정에 저장된 글꼴·색상을 받아 화면에 반영 (라이트/다크와 글꼴 크기는 기기마다 따로)
+function syncPrefs(user, requestedAt) {
+  if (!receivePrefs(user, requestedAt)) return;
+  applyFont(localStorage.getItem(FONT_KEY));
+  applyTheme(document.documentElement.getAttribute('data-theme'));
+}
 
 // 저장된 테마 복원
 (function() {
@@ -1386,7 +1394,7 @@ function retryPending() {
     if (note) saveNote(note);
   }
 }
-window.addEventListener('online', () => retryPending());
+window.addEventListener('online', () => { retryPending(); sendPrefs(); });
 
 // 앱을 열 때: 보관된 노트를 서버와 비교해 저장하거나 충돌이면 물어봄
 async function recoverPending(all) {
@@ -1656,7 +1664,7 @@ async function refreshFromServer({ force = false } = {}) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && app.classList.contains('active')) {
-    checkSession().then(alive => { if (alive) { retryPending(); refreshFromServer(); } });
+    checkSession(syncPrefs).then(alive => { if (alive) { retryPending(); refreshFromServer(); } });
   }
 });
 
@@ -1739,6 +1747,7 @@ document.querySelectorAll('.settings-tab').forEach(tab => {
 document.querySelectorAll('.font-item').forEach(btn => {
   btn.addEventListener('click', () => {
     applyFont(btn.dataset.fontKey);
+    savePref(FONT_KEY, btn.dataset.fontKey);
     showToast('폰트가 변경되었습니다.');
   });
 });
@@ -1746,7 +1755,7 @@ document.querySelectorAll('.font-item').forEach(btn => {
 // 다른 모드의 테마를 골라도 바로 보이게 그 모드로 바꿈
 document.querySelectorAll('.scheme-item').forEach(btn => {
   btn.addEventListener('click', () => {
-    localStorage.setItem(SCHEME_KEYS[btn.dataset.mode], btn.dataset.key);
+    savePref(SCHEME_KEYS[btn.dataset.mode], btn.dataset.key);
     applyTheme(btn.dataset.mode);
   });
 });
@@ -1980,7 +1989,7 @@ async function initApp() {
   app.classList.add('active');
   loading.style.display = 'flex';
 
-  checkSession();
+  checkSession(syncPrefs);
   try {
     await initEditor();
     const all = await loadNotes();

@@ -1001,3 +1001,61 @@ test('color schemes: same list in css/app/settings, same variables, readable con
     }
   }
 });
+
+// ---------- prefs.js (글꼴·색상을 계정에 저장) ----------
+const prefs = await import('../prefs.js');
+const asUser = id => { store.clear(); putSession({ access_token: jwt({ sub: id }) }); };
+const sentData = i => JSON.parse(calls[i].opts.body).data;
+const later = () => Date.now() + 1000; // 마지막 변경보다 뒤에 요청한 것으로 침
+
+test('prefs: account values replace local ones, theme mode and font size untouched', () => {
+  asUser('p1'); store.set('md_font', 'ridi'); store.set('md_theme', 'dark'); store.set('font-size-global', 'large');
+  const user = { id: 'p1', user_metadata: { nickname: 'n', pref_font: 'eulyoo', pref_scheme_light: 'dayfox', pref_scheme_dark: 'miasma' } };
+  assert.equal(prefs.receivePrefs(user, later()), true);
+  assert.deepEqual(['md_font', 'md_scheme_light', 'md_scheme_dark', 'md_theme', 'font-size-global'].map(k => store.get(k)), ['eulyoo', 'dayfox', 'miasma', 'dark', 'large']);
+  assert.equal(prefs.receivePrefs(user, later()), false);
+  assert.equal(calls.length, 0);
+});
+
+test('prefs: account without values takes what this device was using', async () => {
+  asUser('p1'); store.set('md_font', 'ridi');
+  queue(json(200, {}));
+  assert.equal(prefs.receivePrefs({ id: 'p1', user_metadata: {} }, later()), false);
+  await prefs.sendPrefs();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${AUTH}user`); assert.equal(calls[0].opts.method, 'PUT');
+  assert.deepEqual(sentData(0), { pref_font: 'ridi' });
+  assert.equal(store.has('md_prefs_unsent:p1'), false);
+});
+
+test("prefs: another account's choices are not carried over", () => {
+  asUser('p2'); store.set('md_font', 'ridi'); store.set('md_prefs_owner', 'p1');
+  assert.equal(prefs.receivePrefs({ id: 'p2', user_metadata: {} }, later()), true);
+  assert.equal(store.get('md_font'), 'monas'); assert.equal(calls.length, 0);
+});
+
+test('prefs: failed save is kept, wins over the account value, and is sent again', async () => {
+  asUser('p1');
+  prefs.savePref('md_font', 'kopub');
+  queue(() => { throw new TypeError('offline'); });
+  const warn = console.warn; console.warn = () => {};
+  try { await prefs.sendPrefs(); } finally { console.warn = warn; }
+  assert.deepEqual(JSON.parse(store.get('md_prefs_unsent:p1')), { md_font: 'kopub' });
+  queue(json(200, {}));
+  prefs.receivePrefs({ id: 'p1', user_metadata: { pref_font: 'monas' } }, later());
+  await prefs.sendPrefs();
+  assert.equal(store.get('md_font'), 'kopub'); assert.deepEqual(sentData(1), { pref_font: 'kopub' });
+  assert.equal(store.has('md_prefs_unsent:p1'), false);
+});
+
+test('prefs: change made while saving is sent too; stale or foreign account data is ignored', async () => {
+  asUser('p1');
+  const asked = Date.now();
+  prefs.savePref('md_scheme_dark', 'miasma');
+  queue(() => { prefs.savePref('md_scheme_dark', 'nightfox'); return json(200, {})(); }, json(200, {}));
+  await prefs.sendPrefs();
+  assert.deepEqual([sentData(0), sentData(1)], [{ pref_scheme_dark: 'miasma' }, { pref_scheme_dark: 'nightfox' }]);
+  assert.equal(prefs.receivePrefs({ id: 'p1', user_metadata: { pref_scheme_dark: 'miasma' } }, asked), false);
+  assert.equal(prefs.receivePrefs({ id: 'p9', user_metadata: { pref_scheme_dark: 'miasma' } }, later()), false);
+  assert.equal(store.get('md_scheme_dark'), 'nightfox');
+});
