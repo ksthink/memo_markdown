@@ -1680,36 +1680,48 @@ sortTitleBtn.addEventListener('click', () => {
 // ─── BUTTONS ──────────────────────────────────────────────
 document.getElementById('new-note-btn').addEventListener('click', addNote);
 
+// 설정: 노트 목록이 왼쪽으로 닫히고 그 자리에 설정 패널이 밀려 나옴
 const settingsBtn = document.getElementById('settings-btn');
-const fontMenu = document.getElementById('font-menu');
+const settingsClose = document.getElementById('settings-close');
+const settingsView = document.getElementById('settings-view');
 
-settingsBtn.addEventListener('click', e => {
-  e.stopPropagation();
-  fontMenu.classList.toggle('open');
-  fontMenu.setAttribute('aria-hidden', fontMenu.classList.contains('open') ? 'false' : 'true');
+function toggleSettings(open) {
+  document.getElementById('sidebar').classList.toggle('settings-open', open);
+  settingsBtn.setAttribute('aria-expanded', String(open));
+  // 밀려 들어오는 중인 버튼으로 초점을 옮겨도 사이드바가 스크롤되지 않게 함
+  (open ? settingsClose : settingsBtn).focus({ preventScroll: true });
+}
+
+settingsBtn.addEventListener('click', () => toggleSettings(true));
+settingsClose.addEventListener('click', () => toggleSettings(false));
+settingsView.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault(); // 버전 기록 창까지 함께 닫히지 않게 함
+  toggleSettings(false);
+});
+
+document.querySelectorAll('.settings-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.settings-tab').forEach(t => {
+      t.classList.toggle('active', t === tab);
+      if (t === tab) t.setAttribute('aria-current', 'true');
+      else t.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('.settings-pane').forEach(pane => {
+      pane.hidden = pane.dataset.pane !== tab.dataset.pane;
+    });
+  });
 });
 
 document.querySelectorAll('.font-item').forEach(btn => {
   btn.addEventListener('click', () => {
     applyFont(btn.dataset.fontKey);
-    fontMenu.classList.remove('open');
-    fontMenu.setAttribute('aria-hidden', 'true');
     showToast('폰트가 변경되었습니다.');
   });
 });
 
 document.querySelectorAll('#global-size-btns .font-size-btn').forEach(btn => {
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    applyFontSize(btn.dataset.size);
-  });
-});
-
-document.addEventListener('click', e => {
-  if (!fontMenu.classList.contains('open')) return;
-  if (fontMenu.contains(e.target) || settingsBtn.contains(e.target)) return;
-  fontMenu.classList.remove('open');
-  fontMenu.setAttribute('aria-hidden', 'true');
+  btn.addEventListener('click', () => applyFontSize(btn.dataset.size));
 });
 
 document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -1750,8 +1762,6 @@ function openPwDialog({ reset = false } = {}) {
 }
 
 document.getElementById('change-pw-btn').addEventListener('click', () => {
-  fontMenu.classList.remove('open');
-  fontMenu.setAttribute('aria-hidden', 'true');
   openPwDialog();
 });
 document.getElementById('pw-cancel').addEventListener('click', () => pwDialog.close());
