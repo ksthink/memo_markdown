@@ -8,6 +8,8 @@
 @import url('https://cdn.jsdelivr.net/gh/fonts-archive/GangwonEduModu@32460eac1828eb799d0547e20eeaa623a5d58293/GangwonEduModu.css');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* 브라우저가 따로 정한 글꼴(Arial, monospace) 대신 화면 글꼴을 씀 */
+button, input, textarea, select, code, kbd { font-family: var(--font); }
 
 :root, [data-theme="dark"] {
   --bg-primary: #111111;
@@ -37,7 +39,8 @@
   --codeblock-gutter: #21252b;
   --codeblock-border: #3a3f4b;
   --codeblock-muted: #636d83;
-  --font: 'MonaS12', 'Segoe UI', sans-serif;
+  --font: 'MonaS12', 'Segoe UI', sans-serif;   /* 화면 글꼴: 메뉴·목록·설정 등 (고정) */
+  --note-font: var(--font);                    /* 노트 글꼴: 제목과 본문 (설정에서 고른 것) */
 }
 
 [data-theme="light"] {
@@ -541,7 +544,7 @@ html, body {
 #note-title {
   flex: 1; border: none; background: transparent;
   font-size: 1.8rem; font-weight: 700; color: var(--text-primary);
-  outline: none; font-family: var(--font);
+  outline: none; font-family: var(--note-font);
 }
 #note-title::placeholder { color: var(--text-muted); }
 #focus-btn {
@@ -787,9 +790,11 @@ html, body {
   --crepe-color-selected: var(--bg-active);
   --crepe-color-inline-area: var(--bg-hover);
   --crepe-font-default: var(--font);
-  --crepe-font-title: var(--font);
-  --crepe-font-code: var(--font);
+  --crepe-font-title: var(--note-font);
+  --crepe-font-code: var(--note-font);
 }
+/* 편집기 안이라도 도구 모음·코드 언어 선택 같은 버튼은 화면 글꼴(--crepe-font-default)을 씀 */
+#milkdown-editor .milkdown .ProseMirror { font-family: var(--note-font); }
 #milkdown-editor .milkdown .editor {
   padding: 32px 48px !important;
   min-height: 100%; max-width: 820px;
@@ -841,7 +846,7 @@ html, body {
 #milkdown-editor .milkdown .ProseMirror li { margin-bottom: 4px; }
 #milkdown-editor .milkdown .ProseMirror li p { padding: 1px 0; }
 #milkdown-editor .milkdown .milkdown-code-block { margin: 16px 0; border-radius: 8px; }
-#milkdown-editor .milkdown .milkdown-code-block .cm-editor { font-size: 13.5px; line-height: 1.6; font-family: var(--font) !important; }
+#milkdown-editor .milkdown .milkdown-code-block .cm-editor { font-size: 13.5px; line-height: 1.6; font-family: var(--note-font) !important; }
 #milkdown-editor .milkdown .ProseMirror pre { border-radius: 8px; padding: 14px 18px; }
 
 /* ─── IMAGE BLOCK ─── */
@@ -919,7 +924,7 @@ html, body {
 #milkdown-editor .milkdown .milkdown-image-block .caption-input {
   color: var(--text-secondary) !important;
   font-size: 0.82rem !important;
-  font-family: var(--font) !important;
+  font-family: var(--note-font) !important;
 }
 
 /* ─── LIST MARKERS ─── */
@@ -992,18 +997,18 @@ html, body {
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-editor {
   background: transparent !important;
-  font-family: var(--font) !important;
+  font-family: var(--note-font) !important;
   font-kerning: auto;
   letter-spacing: normal;
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-content {
   color: #abb2bf !important;
-  font-family: var(--font) !important;
+  font-family: var(--note-font) !important;
   font-kerning: auto;
   letter-spacing: normal;
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-line {
-  font-family: var(--font) !important;
+  font-family: var(--note-font) !important;
   font-kerning: auto;
   letter-spacing: normal;
 }

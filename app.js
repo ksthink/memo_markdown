@@ -16,6 +16,7 @@ const themeToggle = document.getElementById('theme-toggle');
 const themeIcon   = document.getElementById('theme-icon');
 const THEME_KEY   = 'md_theme';
 const FONT_KEY    = 'md_font';
+// 설정에서 고르는 글꼴: 제목과 본문에만 적용하고, 메뉴·목록 등 나머지는 늘 모나스(styles.css의 --font)
 const FONT_MAP    = {
   monas: "'MonaS12', 'Segoe UI', sans-serif",
   mulmaru: "'Mulmaru', 'Segoe UI', sans-serif",
@@ -80,7 +81,7 @@ function applyFontSize(size) {
 
 function applyFont(fontKey) {
   const resolved = FONT_MAP[fontKey] ? fontKey : 'monas';
-  document.documentElement.style.setProperty('--font', FONT_MAP[resolved]);
+  document.documentElement.style.setProperty('--note-font', FONT_MAP[resolved]);
   document.documentElement.style.setProperty('--font-size-base', FONT_SIZE_MAP[resolved] || DEFAULT_FONT_SIZE);
   localStorage.setItem(FONT_KEY, resolved);
   document.querySelectorAll('.font-item').forEach(btn => {
