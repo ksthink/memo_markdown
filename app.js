@@ -19,6 +19,8 @@ const FONT_MAP    = {
   monas: "'MonaS12', 'Segoe UI', sans-serif",
   mulmaru: "'Mulmaru', 'Segoe UI', sans-serif",
   iyagi: "'IyagiGGC', 'Segoe UI', sans-serif",
+  pixel13: "'PixelKkwakchan13', 'Segoe UI', sans-serif",
+  dazel15: "'dazelDS15', 'Segoe UI', sans-serif",
   nanum: "'NanumSquareNeo aLt', 'Segoe UI', sans-serif",
   kopub: "'KoPubWorld Batang', 'Segoe UI', sans-serif",
   ridi: "'RIDIBatang', 'Segoe UI', sans-serif",
