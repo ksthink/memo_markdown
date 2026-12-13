@@ -18,11 +18,11 @@ button, input, textarea, select, code, kbd { font-family: var(--font); }
   --bg-hover: #1a1a1a;
   --bg-active: #222222;
   --text-primary: #e8e8e8;
-  --text-secondary: #999999;
-  --text-muted: #666666;
+  --text-secondary: #b3b3b3;
+  --text-muted: #8e8e8e;       /* 가장 밝은 배경(--bg-active)에서도 4.5:1 이상 */
   --accent: #cccccc;
   --accent-hover: #ffffff;
-  --border: #262626;
+  --border: #363636;
   --success: #7ccf7c;
   --danger: #e06060;
   --solid: #ffffff;          /* 선택 영역, 켜진 태그처럼 꽉 채우는 강조색 */
@@ -35,10 +35,10 @@ button, input, textarea, select, code, kbd { font-family: var(--font); }
   --link-line: rgba(176,176,176,0.3);
   --link-line-hover: rgba(255,255,255,0.5);
   --code-text: #d0d0d0;
-  --codeblock-bg: #282c34;   /* 코드 블록은 라이트에서도 어두운 배경 */
-  --codeblock-gutter: #21252b;
+  --codeblock-bg: #1b1e24;
+  --codeblock-gutter: #16181d;
   --codeblock-border: #3a3f4b;
-  --codeblock-muted: #636d83;
+  --codeblock-muted: #8b95a7;
   --font: 'MonaS12', 'Segoe UI', sans-serif;   /* 화면 글꼴: 메뉴·목록·설정 등 (고정) */
   --note-font: var(--font);                    /* 노트 글꼴: 제목과 본문 (설정에서 고른 것) */
 }
@@ -67,6 +67,10 @@ button, input, textarea, select, code, kbd { font-family: var(--font); }
   --link-line: rgba(0,95,184,0.3);
   --link-line-hover: rgba(0,61,122,0.5);
   --code-text: #c7254e;
+  --codeblock-bg: #282c34;   /* 코드 블록은 라이트에서도 어두운 배경 */
+  --codeblock-gutter: #21252b;
+  --codeblock-border: #3a3f4b;
+  --codeblock-muted: #636d83;
 }
 
 html, body {
@@ -113,7 +117,7 @@ html, body {
 }
 .login-box.register-mode { border-top: 3px solid var(--accent); }
 .auth-title { font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 4px; text-align: center; }
-.auth-subtitle { font-size: 0.68rem; color: #555; text-align: center; margin-bottom: 2px; }
+.auth-subtitle { font-size: 0.68rem; color: var(--text-secondary); text-align: center; margin-bottom: 2px; }
 .login-fields { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
 .login-fields input {
   width: 100%; padding: 10px 14px;
@@ -133,12 +137,12 @@ html, body {
 }
 #login-btn {
   margin-top: 12px; width: 100%; padding: 11px;
-  background: #000000; color: #ffffff;
+  background: var(--button); color: var(--on-button);
   font-size: 0.92rem; font-weight: 700; font-family: var(--font);
-  border: 1.5px solid #000000; border-radius: 8px; cursor: pointer;
+  border: 1.5px solid var(--button); border-radius: 8px; cursor: pointer;
   transition: background 0.15s;
 }
-#login-btn:hover { background: #333333; border-color: #333333; }
+#login-btn:hover { opacity: 0.85; }
 #register-btn {
   margin-top: 12px; width: 100%; padding: 11px;
   background: transparent; color: var(--text-primary);
@@ -148,7 +152,7 @@ html, body {
 }
 #register-btn:hover { background: var(--accent); color: var(--bg-primary); }
 [data-theme="light"] #login-btn { background: #000000; color: #ffffff; border-color: #000000; }
-[data-theme="light"] #login-btn:hover { background: #333333; }
+[data-theme="light"] #login-btn:hover { background: #333333; border-color: #333333; opacity: 1; }
 [data-theme="light"] #register-btn { color: var(--accent); }
 [data-theme="light"] #register-btn:hover { color: var(--on-solid); }
 #login-error, #register-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); text-align: center; min-height: 18px; }
@@ -1404,3 +1408,13 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
 .kbd-os-btn.active { background: var(--text-primary); color: var(--bg-primary); }
 .kbd-table .kbd-group td { padding-top: 10px; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); border: none; }
 .kbd-table td[data-keys] { white-space: nowrap; }
+
+/* ─── 다크 모드 가독성 ─── */
+/* 사이드바 아래 버튼(휴지통·로그아웃·설정)은 작아서 한 단계 밝게 */
+[data-theme="dark"] .sidebar-footer .logout-btn:not(:hover),
+[data-theme="dark"] .sidebar-footer .icon-btn:not(:hover) { color: var(--text-secondary); }
+[data-theme="dark"] ::placeholder { color: var(--text-muted); opacity: 1; }
+[data-theme="dark"] #toc-overlay, [data-theme="dark"] #hashtag-panel .tag-count { opacity: 1; }
+[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLine { background: transparent !important; }
+[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter { color: #abb2bf !important; }
+[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .language-button svg { fill: var(--text-muted) !important; color: var(--text-muted) !important; }
