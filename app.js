@@ -21,6 +21,7 @@ const FONT_MAP    = {
   iyagi: "'IyagiGGC', 'Segoe UI', sans-serif",
   nanum: "'NanumSquareNeo aLt', 'Segoe UI', sans-serif",
   kopub: "'KoPubWorld Batang', 'Segoe UI', sans-serif",
+  ridi: "'RIDIBatang', 'Segoe UI', sans-serif",
   gangwon: "'GangwonEdu Modu', 'Segoe UI', sans-serif",
 };
 
