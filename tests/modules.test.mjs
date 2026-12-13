@@ -973,9 +973,13 @@ test('orderedMarker: 1. → 가. → ① by depth, falls back to the number', as
 test('color schemes: same list in css/app/settings, same variables, readable contrast', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
-  const [css, app, html] = await Promise.all(['color-schemes.css', 'app.js', 'index.html'].map(read));
-  const schemes = Object.fromEntries([...css.matchAll(/\[data-scheme="([\w-]+)"\] \{([^}]*)\}/g)]
-    .map(([, key, body]) => [key, Object.fromEntries([...body.matchAll(/--([\w-]+): (#\w+);/g)].map(m => [m[1], m[2]]))]));
+  const [css, app, html, styles] = await Promise.all(['color-schemes.css', 'app.js', 'index.html', 'styles.css'].map(read));
+  const vars = body => Object.fromEntries([...body.matchAll(/--([\w-]+): (#\w+);/g)].map(m => [m[1], m[2]]));
+  const schemes = Object.fromEntries([...css.matchAll(/\[data-scheme="([\w-]+)"\] \{([^}]*)\}/g)].map(([, key, body]) => [key, vars(body)]));
+  // 기본 테마: 라이트는 다크(:root) 값에서 바꿀 것만 다시 정함
+  const block = start => vars(styles.slice(styles.indexOf(start)).split('}')[0]);
+  const dark = block(':root, [data-theme="dark"] {');
+  const defaults = { dark, light: { ...dark, ...block('\n[data-theme="light"] {') } };
   const listed = mode => [...app.match(new RegExp(`${mode}: \\[(.*)\\],`))[1].matchAll(/'([\w-]+)'/g)].map(m => m[1]);
   const buttons = mode => [...html.matchAll(new RegExp(`data-mode="${mode}" data-key="([\\w-]+)"`, 'g'))].map(m => m[1]);
   for (const mode of ['light', 'dark']) assert.deepEqual(buttons(mode), ['default', ...listed(mode)]);
@@ -987,16 +991,16 @@ test('color schemes: same list in css/app/settings, same variables, readable con
   const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
   for (const mode of ['light', 'dark']) {
     const names = Object.keys(schemes[listed(mode)[0]]);
-    for (const key of listed(mode)) {
-      const c = schemes[key];
-      assert.deepEqual(Object.keys(c), names, `${key}: variables`);
+    for (const key of ['default', ...listed(mode)]) {
+      const c = key === 'default' ? defaults[mode] : schemes[key];
+      if (key !== 'default') assert.deepEqual(Object.keys(c), names, `${key}: variables`);
       // WCAG 2.1: 본문·보조 글자 AAA(7), 나머지 글자 AA(4.5)
       const base = ['bg-primary', 'bg-secondary', 'bg-sidebar'], all = [...base, 'bg-hover', 'bg-active'];
       const rules = [['text-primary', all, 7], ['text-secondary', base, 7], ['text-muted', all, 4.5], ['accent', all, 4.5],
         ['danger', all, 4.5], ['success', base, 4.5], ['on-solid', ['solid'], 4.5], ['on-button', ['button'], 7],
         ['codeblock-muted', ['codeblock-bg', 'codeblock-gutter'], 4.5]];
       for (const [fg, bgs, min] of rules) for (const bg of bgs) {
-        assert.ok(contrast(c[fg], c[bg]) >= min, `${key}: ${fg} on ${bg} is ${contrast(c[fg], c[bg]).toFixed(2)}, needs ${min}`);
+        assert.ok(contrast(c[fg], c[bg]) >= min, `${mode} ${key}: ${fg} on ${bg} is ${contrast(c[fg], c[bg]).toFixed(2)}, needs ${min}`);
       }
     }
   }

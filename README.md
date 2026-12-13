@@ -72,7 +72,7 @@
 | 기능 | 설명 |
 |---|---|
 | 다크 / 라이트 | 오른쪽 위 `D` / `W` 버튼. 선택은 기기마다 따로 기억 |
-| 색상 | 라이트: 기본, Neobones, Iceberg, Dayfox, Kanagawa Lotus, Seoul256 / 다크: 기본, Everforest, Nightfox, Rosé Pine, Noctis Bordo, Miasma. 모드마다 하나씩 계정에 저장. 기본을 뺀 테마는 WCAG 2.1 대비 기준(본문 AAA, 나머지 글자 AA)에 맞춤 |
+| 색상 | 라이트: 기본, Neobones, Iceberg, Dayfox, Kanagawa Lotus, Seoul256 / 다크: 기본, Everforest, Nightfox, Rosé Pine, Noctis Bordo, Miasma. 모드마다 하나씩 계정에 저장. 모든 테마를 WCAG 2.1 대비 기준(본문 AAA, 나머지 글자 AA)에 맞춤 |
 | 설정 | 사이드바 아래 톱니바퀴를 누르면 노트 목록 자리에 설정 패널이 밀려 나옴. 메뉴: 폰트, 색상, 계정(비밀번호 변경) |
 | 글꼴 | 모나스(기본), 물마루, 이야기, 다젤DS15, 나눔 스퀘어, 코퍼스 바탕, 리디바탕, 을유1945, 강원교육모두. 노트 제목과 본문에만 적용하고 메뉴·목록 등은 늘 모나스. 종류는 계정에 저장하고, 크기(기본 / 크게)는 기기마다 따로 기억 |
 | 집중 모드 | 사이드바·제목·상태바를 숨기고 글자를 키움. `Esc`로 해제 |

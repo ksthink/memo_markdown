@@ -5,12 +5,6 @@
      본문·보조 글자 AAA 7:1, 흐린 글자·강조색·코드·버튼 글자 AA 4.5:1 → tests/modules.test.mjs가 검사
    기본 라이트/다크 색은 styles.css에 있음. 테마를 더할 때는 여기, app.js의 SCHEMES, index.html의 버튼을 함께 고침 */
 
-/* 흐리게 겹쳐 보이던 글자도 테마에서는 기준 대비를 지키게 함 */
-[data-scheme] #toc-overlay, [data-scheme] #hashtag-panel .tag-count { opacity: 1; }
-/* 코드 블록: 현재 줄 배경을 빼고 줄 번호를 밝게 해 주석과 번호도 기준 대비를 지킴 */
-[data-scheme] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLine { background: transparent !important; }
-[data-scheme] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter { color: #ABB2BF !important; }
-
 /* Neobones (초록) — zenbones-theme, https://github.com/zenbones-theme/zenbones.nvim */
 [data-scheme="neobones-light"] {
   --bg-primary: #E5EDE6;

@@ -10,6 +10,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 /* 브라우저가 따로 정한 글꼴(Arial, monospace) 대신 화면 글꼴을 씀 */
 button, input, textarea, select, code, kbd { font-family: var(--font); }
+::placeholder { color: var(--text-muted); opacity: 1; }
 
 :root, [data-theme="dark"] {
   --bg-primary: #111111;
@@ -35,7 +36,7 @@ button, input, textarea, select, code, kbd { font-family: var(--font); }
   --link-line: rgba(176,176,176,0.3);
   --link-line-hover: rgba(255,255,255,0.5);
   --code-text: #d0d0d0;
-  --codeblock-bg: #1b1e24;
+  --codeblock-bg: #1b1e24;   /* 코드 블록은 라이트에서도 어두운 배경 */
   --codeblock-gutter: #16181d;
   --codeblock-border: #3a3f4b;
   --codeblock-muted: #8b95a7;
@@ -50,27 +51,23 @@ button, input, textarea, select, code, kbd { font-family: var(--font); }
   --bg-hover: #E0E0E0;
   --bg-active: #D8D8D8;
   --text-primary: #2D2D2D;
-  --text-secondary: #555555;
-  --text-muted: #888888;
-  --accent: #005FB8;
+  --text-secondary: #404040;
+  --text-muted: #5c5c5c;       /* 가장 어두운 배경(--bg-active)에서도 4.5:1 이상 */
+  --accent: #005CB2;
   --accent-hover: #003D7A;
-  --border: #D0D0D0;
-  --success: #2E8B57;
-  --danger: #CC3333;
-  --solid: #005FB8;
+  --border: #BDBDBD;
+  --success: #1F6B41;
+  --danger: #B32424;
+  --solid: #005CB2;
   --on-solid: #ffffff;
   --button: #000000;
   --on-button: #ffffff;
-  --caret: #005FB8;
-  --link: #005FB8;
+  --caret: #005CB2;
+  --link: #005CB2;
   --link-hover: #003D7A;
-  --link-line: rgba(0,95,184,0.3);
+  --link-line: rgba(0,92,178,0.3);
   --link-line-hover: rgba(0,61,122,0.5);
-  --code-text: #c7254e;
-  --codeblock-bg: #282c34;   /* 코드 블록은 라이트에서도 어두운 배경 */
-  --codeblock-gutter: #21252b;
-  --codeblock-border: #3a3f4b;
-  --codeblock-muted: #636d83;
+  --code-text: #AD1F44;
 }
 
 html, body {
@@ -335,7 +332,7 @@ html, body {
 }
 #hashtag-panel .tag-item:hover { background: var(--bg-active); color: var(--text-primary); }
 #hashtag-panel .tag-item.active { background: var(--solid); color: var(--on-solid); border-color: var(--solid); }
-#hashtag-panel .tag-count { font-size: 0.65rem; opacity: 0.6; }
+#hashtag-panel .tag-count { font-size: 0.65rem; }
 #hashtag-panel .tag-clear {
   font-size: 0.7rem; color: var(--text-muted); cursor: pointer;
   padding: 3px 6px; margin-top: 6px; display: inline-block;
@@ -375,14 +372,14 @@ html, body {
 }
 .sidebar-footer .logout-btn {
   background: none; border: none; padding: 0; margin: 0;
-  font-size: 0.7rem; font-weight: 700; color: var(--text-muted);
+  font-size: 0.7rem; font-weight: 700; color: var(--text-secondary);
   font-family: var(--font); cursor: pointer;
 }
 .sidebar-footer .logout-btn:hover { color: var(--text-primary); }
 .sidebar-footer .icon-btn {
   width: 22px; height: 22px;
   border: none; background: transparent;
-  color: var(--text-muted); cursor: pointer;
+  color: var(--text-secondary); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 6px;
   transition: background 0.15s, color 0.15s;
@@ -1023,10 +1020,10 @@ html, body {
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter {
   background: #2c313a !important;
-  color: #8b95a7 !important;
+  color: #abb2bf !important;
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-activeLine {
-  background: rgba(255,255,255,0.04) !important;
+  background: transparent !important; /* 배경이 밝아지면 주석 대비가 기준 아래로 떨어짐 */
 }
 #milkdown-editor .milkdown .milkdown-code-block .cm-selectionBackground {
   background: #3E4451 !important;
@@ -1038,6 +1035,7 @@ html, body {
   border-left-color: #528bff !important;
   border-left-width: 2px !important;
 }
+#milkdown-editor .milkdown .milkdown-code-block .language-button svg { fill: var(--text-muted) !important; color: var(--text-muted) !important; }
 #milkdown-editor .milkdown .milkdown-code-block .language-picker {
   color: var(--codeblock-muted) !important;
 }
@@ -1128,12 +1126,9 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
   overflow-y: auto;
   z-index: 60;
   pointer-events: auto;
-  opacity: 0.35;
-  transition: opacity .25s;
   scrollbar-width: none;
 }
 #toc-overlay::-webkit-scrollbar { display: none; }
-#toc-overlay:hover { opacity: 0.9; }
 #toc-overlay:empty { display: none; }
 #toc-overlay .toc-item {
   display: block;
@@ -1408,13 +1403,3 @@ html[data-font-size="large"] #milkdown-editor .milkdown .milkdown-list-item-bloc
 .kbd-os-btn.active { background: var(--text-primary); color: var(--bg-primary); }
 .kbd-table .kbd-group td { padding-top: 10px; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); border: none; }
 .kbd-table td[data-keys] { white-space: nowrap; }
-
-/* ─── 다크 모드 가독성 ─── */
-/* 사이드바 아래 버튼(휴지통·로그아웃·설정)은 작아서 한 단계 밝게 */
-[data-theme="dark"] .sidebar-footer .logout-btn:not(:hover),
-[data-theme="dark"] .sidebar-footer .icon-btn:not(:hover) { color: var(--text-secondary); }
-[data-theme="dark"] ::placeholder { color: var(--text-muted); opacity: 1; }
-[data-theme="dark"] #toc-overlay, [data-theme="dark"] #hashtag-panel .tag-count { opacity: 1; }
-[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLine { background: transparent !important; }
-[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .cm-activeLineGutter { color: #abb2bf !important; }
-[data-theme="dark"] #milkdown-editor .milkdown .milkdown-code-block .language-button svg { fill: var(--text-muted) !important; color: var(--text-muted) !important; }
