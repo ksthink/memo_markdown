@@ -2,7 +2,7 @@ import {
   Crepe, replaceAll, editorViewCtx, $inputRule, InputRule,
   getEmoji, listItemBlockConfig,
 } from './milkdown-crepe.bundle.js';
-import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY } from './auth.js';
+import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY, IDLE_TIMEOUT, idleExpired, hasRedirectLogin, dropRedirectLogin, redirectLoginEmail, acceptRedirectLogin } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError, addVersion, loadVersionImageContents, versionsMissing } from './db.js';
 import { initHistory } from './history.js';
 import { savePref, sendPrefs, receivePrefs } from './prefs.js';
@@ -138,13 +138,26 @@ window.addEventListener('storage', e => {
 });
 
 /* ─── AUTO-LOGOUT (30분 미입력 시) ─── */
-const IDLE_TIMEOUT = 30 * 60 * 1000;
 const ACTIVE_KEY = 'md_last_active'; // 탭끼리 공유하는 마지막 활동 시각
 let idleTimer = null;
 let lastActiveWrite = 0;
+// 막 로그인했을 때: 예전 활동 시각이 남아 있어도 지금부터 다시 셈
+function startIdleTimer() {
+  localStorage.setItem(ACTIVE_KEY, Date.now());
+  resetIdleTimer();
+}
+// 자동 로그아웃: 쓰던 글을 먼저 기기에 보관하고, 로그아웃이 끝날 때까지 더 입력하지 못하게 막음
+function idleLogout() {
+  try { syncFromEditor(); stashCurrent(); } catch (e) { console.error(e); }
+  app.inert = true;
+  loading.style.display = 'flex';
+  logout();
+}
 function resetIdleTimer() {
   if (idleTimer) clearTimeout(idleTimer);
   if (!isAuthed()) return;
+  // 절전 등으로 타이머가 멈춘 사이 시간이 지났으면, 다시 움직여도 이어 쓰지 않고 로그아웃
+  if (idleExpired(localStorage.getItem(ACTIVE_KEY))) { idleLogout(); return; }
   const now = Date.now();
   if (now - lastActiveWrite > 10000) { lastActiveWrite = now; localStorage.setItem(ACTIVE_KEY, now); }
   idleTimer = setTimeout(onIdleTimeout, IDLE_TIMEOUT);
@@ -153,7 +166,7 @@ function onIdleTimeout() {
   // 다른 탭에서 쓰고 있었다면 로그아웃하지 않고 남은 시간만큼 다시 대기
   const remaining = IDLE_TIMEOUT - (Date.now() - Number(localStorage.getItem(ACTIVE_KEY) || 0));
   if (remaining > 0) idleTimer = setTimeout(onIdleTimeout, remaining);
-  else logout();
+  else idleLogout();
 }
 ['mousemove','mousedown','keydown','touchstart','scroll','click'].forEach(evt =>
   document.addEventListener(evt, resetIdleTimer, { passive: true })
@@ -169,7 +182,8 @@ async function doLogin() {
   loginBtn.disabled = true;
   try {
     setSession(await authFetch('token?grant_type=password', { email, password }));
-    resetIdleTimer();
+    dropRedirectLogin();
+    startIdleTimer();
     loginScreen.style.display = 'none';
     initApp();
   } catch(e) {
@@ -229,7 +243,7 @@ async function doRegister() {
       pwInput.focus();
     } else {
       // 이메일 인증이 켜져 있으면 토큰 없이 응답이 오고, 인증 메일이 발송됨
-      showLoginMessage({ notice: `${email} 로 인증 메일을 보냈어요.\n메일의 링크를 누르면 바로 로그인돼요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, resend: true });
+      showLoginMessage({ notice: `${email} 로 인증 메일을 보냈어요.\n메일의 링크를 누르고 계정을 확인하면 로그인돼요.\n메일이 안 보이면 스팸함도 확인해 주세요.`, resend: true });
     }
   } catch(e) {
     registerError.textContent = e.message;
@@ -1690,6 +1704,8 @@ async function refreshFromServer({ force = false } = {}) {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && app.classList.contains('active')) {
+    // 돌아왔을 때 이미 자동 로그아웃 시간이 지났으면 노트를 새로 받지 않고 로그아웃
+    if (isAuthed() && idleExpired(localStorage.getItem(ACTIVE_KEY))) { idleLogout(); return; }
     checkSession(syncPrefs).then(alive => { if (alive) { retryPending(); refreshFromServer(); } });
   }
 });
@@ -2090,16 +2106,64 @@ document.addEventListener('keyup', updateCustomCaret);
 document.addEventListener('click', () => requestAnimationFrame(updateCustomCaret));
 window.addEventListener('resize', () => requestAnimationFrame(updateCustomCaret));
 
+// 인증·재설정 메일의 링크로 들어온 경우: 어느 계정인지 보여 주고 확인받은 뒤 로그인
+const linkDialog = document.getElementById('link-login-dialog');
+async function confirmRedirectLogin() {
+  if (!hasRedirectLogin()) return; // 다시 확인하기를 기다리는 동안 직접 로그인함
+  let email;
+  showLoginMessage({ notice: '인증 링크를 확인하는 중…' });
+  try {
+    email = await redirectLoginEmail();
+  } catch (e) {
+    console.error(e);
+    if (!hasRedirectLogin()) return;
+    // 서버가 거절한 것이 아니면(연결 끊김 등) 링크를 버리지 않고 다시 확인 — 주소에서는 이미 지웠으므로 버리면 메일을 다시 받아야 함
+    if (!(e.status >= 400 && e.status < 500 && e.status !== 429)) {
+      showLoginMessage({ error: '서버에 연결하지 못했어요. 연결되면 인증 링크를 다시 확인할게요.' });
+      setTimeout(confirmRedirectLogin, 5000);
+      return;
+    }
+    dropRedirectLogin();
+    showLoginMessage({ error: '인증 링크를 확인하지 못했어요. 로그인하거나 메일을 다시 받아 주세요.', resend: authRedirectType !== 'recovery' });
+    return;
+  }
+  if (!hasRedirectLogin()) return; // 확인하는 동안 직접 로그인함
+  showLoginMessage();
+  document.getElementById('link-login-email').textContent = email;
+  linkDialog.returnValue = '';
+  linkDialog.showModal();
+}
+linkDialog.addEventListener('close', () => {
+  if (linkDialog.returnValue !== 'ok') { dropRedirectLogin(); idInput.focus(); return; }
+  if (!acceptRedirectLogin()) { location.reload(); return; } // 그사이 다른 탭에서 로그인함 → 그 계정으로 열기
+  startIdleTimer();
+  loginScreen.style.display = 'none';
+  initApp();
+  // 비밀번호 재설정 메일이면 바로 새 비밀번호를 정하게 함
+  if (authRedirectType === 'recovery') openPwDialog({ reset: true });
+});
+
+// 앱을 닫아 둔 사이 자동 로그아웃 시간이 지났으면 로그아웃 (저장 못 한 글은 기기에 남아 다시 로그인하면 저장됨)
+const idleLoggedOut = isAuthed() && idleExpired(localStorage.getItem(ACTIVE_KEY));
+if (idleLoggedOut) logout({ reload: false });
+
 if (isAuthed()) {
   resetIdleTimer();
   loginScreen.style.display = 'none';
-  initApp();
-  // 비밀번호 재설정 메일의 링크로 들어온 경우 바로 새 비밀번호를 정하게 함
-  if (authRedirectType === 'recovery') openPwDialog({ reset: true });
+  const opened = initApp();
+  // 이미 로그인돼 있으면 링크의 계정으로 바꾸지 않음
+  if (hasRedirectLogin()) {
+    dropRedirectLogin();
+    opened.then(() => showToast(authRedirectType === 'recovery'
+      ? '이미 로그인돼 있어요. 비밀번호를 재설정하려면 로그아웃한 뒤 메일을 다시 받아 주세요.'
+      : '이미 로그인돼 있어서 메일의 링크로는 로그인하지 않았어요.', { label: '확인', onClick() {} }));
+  }
 } else {
   loading.style.display = 'none';
+  if (hasRedirectLogin()) confirmRedirectLogin();
   // 만료된 인증 링크 등으로 돌아온 경우 안내
-  if (authRedirectError) showLoginMessage({ error: authRedirectError.message, resend: true });
+  else if (authRedirectError) showLoginMessage({ error: authRedirectError.message, resend: true });
+  else if (idleLoggedOut) showLoginMessage({ notice: '30분 넘게 쓰지 않아 로그아웃했어요.' });
   else if (sessionStorage.getItem(KICKED_KEY)) showLoginMessage({ notice: '다른 기기에서 로그아웃됐어요.' });
   sessionStorage.removeItem(KICKED_KEY);
   idInput.focus();

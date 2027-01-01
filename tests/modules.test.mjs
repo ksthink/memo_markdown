@@ -97,11 +97,15 @@ test('setSession defaults to 1h when neither given', () => {
 test('clearSession', () => { putSession(); auth.clearSession(); assert.equal(auth.getSession(), null); });
 
 // ---------- import-time redirect ----------
-test('redirect hash with both tokens stores session and clears hash', async () => {
+test('redirect hash with both tokens: hash cleared, session stored only after confirming', async () => {
   store.set('md_user', 'x');
   loc.hash = '#access_token=HAT&refresh_token=HRT&expires_in=900&token_type=bearer&type=signup';
   const t = now();
-  await import('../auth.js?case=both');
+  const m = await import('../auth.js?case=both');
+  assert.equal(store.has(SESSION_KEY), false);
+  assert.equal(m.hasRedirectLogin(), true);
+  assert.equal(m.acceptRedirectLogin(), true);
+  assert.equal(m.hasRedirectLogin(), false);
   const s = stored();
   assert.equal(s.access_token, 'HAT'); assert.equal(s.refresh_token, 'HRT');
   assert.ok(s.expires_at >= t + 900 && s.expires_at <= t + 902);
@@ -110,7 +114,8 @@ test('redirect hash with both tokens stores session and clears hash', async () =
 });
 test('redirect hash with explicit expires_at uses it', async () => {
   loc.hash = '#access_token=HAT&refresh_token=HRT&expires_at=2000000000&expires_in=900';
-  await import('../auth.js?case=expat');
+  const m = await import('../auth.js?case=expat');
+  m.acceptRedirectLogin();
   assert.equal(stored().expires_at, 2000000000);
 });
 test('redirect hash with only one token / unrelated / empty does nothing', async () => {
@@ -156,11 +161,57 @@ test('resendSignup: POST resend type=signup with redirect_to; rate limit → Kor
   assert.deepEqual(JSON.parse(calls[0].opts.body), { type: 'signup', email: 'a@b.c' });
   await assert.rejects(auth.resendSignup('a@b.c'), { message: '메일 발송 한도를 넘었어요. 잠시 후 다시 시도해 주세요.' });
 });
-test('redirect hash from a password reset link → session + authRedirectType recovery', async () => {
+test('redirect hash from a password reset link → authRedirectType recovery, session after confirming', async () => {
   loc.hash = '#access_token=RAT&refresh_token=RRT&expires_in=3600&token_type=bearer&type=recovery';
   const m = await import('../auth.js?case=recovery');
   assert.equal(m.authRedirectType, 'recovery');
+  assert.equal(store.has(SESSION_KEY), false);
+  m.acceptRedirectLogin();
   assert.equal(stored().access_token, 'RAT');
+});
+test('redirect link never replaces an existing session (login CSRF)', async () => {
+  putSession();
+  loc.hash = '#access_token=EVIL&refresh_token=EVIL_R&expires_in=3600&type=signup';
+  const m = await import('../auth.js?case=csrf');
+  assert.equal(stored().access_token, 'AT1');
+  assert.equal(m.acceptRedirectLogin(), false);
+  assert.equal(stored().access_token, 'AT1');
+  assert.equal(m.hasRedirectLogin(), false);
+  assert.equal(calls.length, 0);
+});
+test('redirect link: cancelling drops the tokens', async () => {
+  loc.hash = '#access_token=EVIL&refresh_token=EVIL_R&expires_in=3600&type=signup';
+  const m = await import('../auth.js?case=cancel');
+  m.dropRedirectLogin();
+  assert.equal(m.acceptRedirectLogin(), false);
+  assert.equal(store.has(SESSION_KEY), false);
+});
+test('redirectLoginEmail: uses the email the server reports, not the one inside the token', async () => {
+  const token = jwt({ email: 'victim@b.c' });
+  loc.hash = `#access_token=${token}&refresh_token=R&expires_in=3600&type=signup`;
+  const m = await import('../auth.js?case=email');
+  queue(json(200, { id: 'u9', email: 'attacker@b.c' }), json(403, { error_code: 'bad_jwt' }));
+  assert.equal(await m.redirectLoginEmail(), 'attacker@b.c');
+  assert.equal(calls[0].url, AUTH + 'user');
+  assert.equal(hdr(calls[0], 'Authorization'), `Bearer ${token}`);
+  await assert.rejects(m.redirectLoginEmail());
+  assert.equal(store.has(SESSION_KEY), false);
+});
+test('idleExpired: 30 minutes since the last activity; no record → not expired', () => {
+  const t = 1_800_000_000_000, min = 60_000;
+  assert.equal(auth.idleExpired(String(t - 29 * min), t), false);
+  assert.equal(auth.idleExpired(String(t - 30 * min), t), true);
+  assert.equal(auth.idleExpired(String(t - 3 * 24 * 60 * min), t), true);
+  for (const v of [null, '', 'x', String(t + min)]) assert.equal(auth.idleExpired(v, t), false, String(v));
+});
+test('logout({ reload: false }): clears and revokes the session without reloading', async () => {
+  putSession();
+  queue(empty(204));
+  const p = auth.logout({ reload: false });
+  assert.equal(store.has(SESSION_KEY), false);
+  await p;
+  assert.equal(calls[0].url, AUTH + 'logout?scope=local');
+  assert.equal(loc.reloads, 0);
 });
 test('requestPasswordReset: POST recover with redirect_to', async () => {
   queue(json(200, {}));

@@ -17,10 +17,12 @@ export function setSession(data) {
 }
 export function clearSession() { localStorage.removeItem(SESSION_KEY); }
 
-// 이메일 인증 링크를 누르고 돌아온 경우: 주소의 #access_token=... 을 세션으로 저장
+// 이메일 인증 링크를 누르고 돌아온 경우: 주소의 #access_token=... 을 읽어 두기만 함
+// 누구나 자기 토큰을 붙인 링크를 만들 수 있으므로 바로 로그인하지 않고, 앱이 계정을 보여 주고 확인받은 뒤 acceptRedirectLogin으로 저장
 // 링크가 만료됐거나 이미 쓴 경우에는 #error=...&error_code=otp_expired 로 돌아옴 → 안내 문구로 바꿔 둠
 export let authRedirectError = null; // { code, message } | null
 export let authRedirectType = null;  // 'signup' | 'recovery' 등 — recovery면 새 비밀번호를 정하게 함
+let redirectSession = null;          // 링크로 받은, 아직 확인받지 않은 세션
 
 const REDIRECT_ERRORS = {
   otp_expired: '인증 링크가 만료됐거나 이미 사용됐어요. 인증 메일을 다시 받아 주세요.',
@@ -49,13 +51,31 @@ export function readAuthRedirect(hash, search) {
 (function consumeAuthRedirect() {
   const r = readAuthRedirect(location.hash, location.search);
   if (!r) return;
-  if (r.session) { setSession(r.session); authRedirectType = r.type || null; }
+  if (r.session) { redirectSession = r.session; authRedirectType = r.type || null; }
   if (r.error) authRedirectError = r.error;
   // 주소창에서 토큰·오류 정보를 지움 (다른 쿼리는 유지)
   const q = new URLSearchParams(location.search);
   ['error', 'error_code', 'error_description'].forEach(k => q.delete(k));
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
 })();
+
+export function hasRedirectLogin() { return !!redirectSession; }
+export function dropRedirectLogin() { redirectSession = null; }
+
+// 링크가 어느 계정 것인지 서버에 물어봄 (토큰 안의 이메일은 꾸밀 수 있어 믿지 않음)
+export async function redirectLoginEmail() {
+  const user = await authFetch('user', null, redirectSession.access_token, 'GET');
+  return user.email || '';
+}
+
+// 사용자가 확인한 뒤 로그인. 이미 로그인된 상태(그사이 다른 탭에서 로그인한 경우 포함)면 덮어쓰지 않고 false
+export function acceptRedirectLogin() {
+  const s = redirectSession;
+  redirectSession = null;
+  if (!s || isAuthed()) return false;
+  setSession(s);
+  return true;
+}
 
 // 인증 메일의 링크가 돌아올 주소: 지금 열려 있는 앱 주소
 // (Supabase의 Authentication → URL Configuration → Redirect URLs에 없으면 Site URL로 돌아감)
@@ -190,7 +210,15 @@ export async function getAccessToken() {
   return refreshSession();
 }
 
-export async function logout() {
+// 마지막 활동 뒤로 자동 로그아웃 시간이 지났는지 (기록이 없으면 지나지 않은 것으로 봄)
+export const IDLE_TIMEOUT = 30 * 60 * 1000;
+export function idleExpired(lastActive, now = Date.now()) {
+  const t = Number(lastActive);
+  return t > 0 && now - t >= IDLE_TIMEOUT;
+}
+
+// reload: false — 앱을 아직 열기 전이라 화면을 새로 고칠 필요가 없을 때
+export async function logout({ reload = true } = {}) {
   const s = getSession();
   clearSession();
   // 서버 세션 폐기는 최대 2초만 기다림 (연결이 느려도 화면은 바로 전환)
@@ -198,7 +226,7 @@ export async function logout() {
     authFetch('logout?scope=local', {}, s.access_token).catch(() => {}),
     new Promise(r => setTimeout(r, 2000)),
   ]);
-  location.reload();
+  if (reload) location.reload();
 }
 
 // 토큰(JWT) 내용 읽기 — 표시·경로 계산용이며 접근 권한은 서버(RLS)가 판단
