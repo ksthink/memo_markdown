@@ -72,7 +72,7 @@ create policy notes_owner on notes for all to authenticated
 
 ### 2.4 인증
 
-- Supabase Auth의 이메일 + 비밀번호. 비밀번호는 6자 이상.
+- Supabase Auth의 이메일 + 비밀번호. 비밀번호는 8자 이상.
 - 가입 시 **이메일 인증이 필요**하다. 프로젝트 설정상 신규 가입은 열려 있다.
 - 웹은 supabase-js 없이 Auth REST(`/auth/v1/token`, `/signup`, `/logout`, `/user`)를 직접 호출한다.
 - 액세스 토큰은 만료 60초 전부터 갱신한다. 갱신 토큰이 폐기되면 로그아웃한다.

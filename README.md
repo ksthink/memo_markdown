@@ -242,6 +242,7 @@
    (예전 DB를 옮기는 경우에는 `migrate-to-supabase-auth.sql`, 휴지통 칸이 없으면 `notes-trash.sql`)
 3. **Authentication → URL Configuration**에 배포 주소를 Site URL·Redirect URL로 넣습니다.
 4. **Authentication → Emails → Templates**에 `email-templates/`의 양식을 붙여 넣습니다. 실제로 쓸 때는 커스텀 SMTP를 권장합니다.
+   비밀번호 최소 길이(Minimum password length)는 8로 맞춥니다 (`auth.js`의 `MIN_PASSWORD`와 같게).
 5. `config.js`에 프로젝트 주소와 anon 키를 넣고, `vercel.json` CSP의 `connect-src`도 같은 주소로 바꿉니다.
 
 ### 2. 로컬에서 실행

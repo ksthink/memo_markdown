@@ -2,7 +2,7 @@ import {
   Crepe, replaceAll, editorViewCtx, $inputRule, InputRule,
   getEmoji, listItemBlockConfig,
 } from './milkdown-crepe.bundle.js';
-import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY, IDLE_TIMEOUT, idleExpired, hasRedirectLogin, dropRedirectLogin, redirectLoginEmail, acceptRedirectLogin } from './auth.js';
+import { SESSION_KEY, setSession, isAuthed, authFetch, logout, currentUserEmail, currentUserId, changePassword, signUp, resendSignup, authRedirectError, authRedirectType, requestPasswordReset, setNewPassword, logoutOthers, checkSession, onSessionEnd, KICKED_KEY, IDLE_TIMEOUT, idleExpired, hasRedirectLogin, dropRedirectLogin, redirectLoginEmail, acceptRedirectLogin, MIN_PASSWORD } from './auth.js';
 import { loadNotes, createNoteDB, patchNote, removeNoteDB, NoteConflictError, addVersion, loadVersionImageContents, versionsMissing } from './db.js';
 import { initHistory } from './history.js';
 import { savePref, sendPrefs, receivePrefs } from './prefs.js';
@@ -222,8 +222,8 @@ async function doRegister() {
     flashError(regNicknameInput);
     return;
   }
-  if (password.length < 6) {
-    registerError.textContent = '비밀번호는 6자 이상이어야 해요.';
+  if (password.length < MIN_PASSWORD) {
+    registerError.textContent = `비밀번호는 ${MIN_PASSWORD}자 이상이어야 해요.`;
     flashError(regPwInput);
     return;
   }
@@ -1851,7 +1851,7 @@ document.getElementById('pw-cancel').addEventListener('click', () => pwDialog.cl
 pwForm.addEventListener('submit', async e => {
   e.preventDefault();
   pwError.textContent = '';
-  if (pwNew.value.length < 6) { pwError.textContent = '새 비밀번호는 6자 이상이어야 해요.'; pwNew.focus(); return; }
+  if (pwNew.value.length < MIN_PASSWORD) { pwError.textContent = `새 비밀번호는 ${MIN_PASSWORD}자 이상이어야 해요.`; pwNew.focus(); return; }
   if (pwNew.value !== pwNew2.value) { pwError.textContent = '새 비밀번호가 서로 달라요.'; pwNew2.focus(); return; }
   if (!pwResetMode && pwNew.value === pwCurrent.value) { pwError.textContent = '새 비밀번호가 현재 비밀번호와 같아요.'; pwNew.focus(); return; }
   pwSubmit.disabled = true;
