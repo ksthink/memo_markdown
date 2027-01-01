@@ -107,3 +107,8 @@ create trigger notes_keep_version
   for each row
   when (old.user_id is not null)
   execute function notes_keep_version();
+
+-- 위 함수들은 트리거로만 쓰므로 API(/rest/v1/rpc/...)로 직접 부르지 못하게 막음 (트리거는 그대로 동작)
+revoke execute on function public.note_versions_skip_same() from public, anon, authenticated;
+revoke execute on function public.note_versions_trim()      from public, anon, authenticated;
+revoke execute on function public.notes_keep_version()      from public, anon, authenticated;
