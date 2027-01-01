@@ -138,7 +138,9 @@ test('redirect hash with an expired link → authRedirectError in Korean, hash c
 test('readAuthRedirect: errors in the query string too; query keeps other params on cleanup', () => {
   assert.deepEqual(auth.readAuthRedirect('', '?error=access_denied&error_description=nope'),
     { error: { code: 'access_denied', message: '인증하지 못했어요. 인증 메일을 다시 받아 주세요.' } });
-  assert.match(auth.readAuthRedirect('#error=server_error&error_description=boom', '').error.message, /boom/);
+  // 주소에 적힌 문구는 누구나 꾸밀 수 있으므로 화면 문구에 섞이지 않아야 함
+  assert.equal(auth.readAuthRedirect('#error=EVILCODE&error_code=EVILCODE2&error_description=call+010-0000', '').error.message,
+    '인증하지 못했어요. 잠시 후 다시 시도해 주세요.');
   assert.equal(auth.readAuthRedirect('#note', '?v=1'), null);
 });
 test('signUp: sends redirect_to = current app url, reports pending confirmation', async () => {
@@ -153,6 +155,18 @@ test('signUp: already-registered email (empty identities) → existing; with tok
   assert.deepEqual(await auth.signUp('a@b.c', 'pw1234', '닉'), { session: null, existing: true });
   const r = await auth.signUp('a@b.c', 'pw1234', '닉');
   assert.equal(r.existing, false); assert.equal(r.session.access_token, 'A');
+});
+test('password minimum: the hints in index.html match MIN_PASSWORD', async () => {
+  const html = await (await import('node:fs/promises')).readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const hints = [...html.matchAll(/\((\d+)자 이상\)/g)].map(m => Number(m[1]));
+  assert.deepEqual(hints, [auth.MIN_PASSWORD, auth.MIN_PASSWORD]);
+});
+test('email templates: no user-supplied text', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['confirm-signup.html', 'reset-password.html']) {
+    const html = await readFile(new URL(`../email-templates/${f}`, import.meta.url), 'utf8');
+    assert.deepEqual([...new Set(html.match(/\{\{.*?\}\}/g))], ['{{ .ConfirmationURL }}'], f);
+  }
 });
 test('resendSignup: POST resend type=signup with redirect_to; rate limit → Korean error', async () => {
   queue(json(200, {}), json(429, { error_code: 'over_email_send_rate_limit' }));
@@ -260,7 +274,7 @@ test('authFetch: maps every known error_code to Korean message and sets status',
     email_not_confirmed: ['이메일 인증을 먼저 완료해 주세요.', 400],
     user_already_exists: ['이미 사용 중인 이메일이에요.', 422],
     email_exists: ['이미 사용 중인 이메일이에요.', 422],
-    weak_password: ['비밀번호는 6자 이상이어야 해요.', 422],
+    weak_password: ['비밀번호는 8자 이상이어야 해요.', 422],
     email_address_invalid: ['사용할 수 없는 이메일 주소예요.', 400],
     over_email_send_rate_limit: ['메일 발송 한도를 넘었어요. 잠시 후 다시 시도해 주세요.', 429],
     over_request_rate_limit: ['요청이 너무 많아요. 잠시 후 다시 시도해 주세요.', 429],
@@ -683,7 +697,7 @@ test('changePassword: success → re-login with session email, session replaced,
   assert.equal(loc.reloads, 0);
 });
 test('changePassword: server rejects PUT → mapped message surfaces', async () => {
-  for (const [code, status, msg] of [['same_password', 422, '새 비밀번호가 현재 비밀번호와 같아요.'], ['weak_password', 422, '비밀번호는 6자 이상이어야 해요.']]) {
+  for (const [code, status, msg] of [['same_password', 422, '새 비밀번호가 현재 비밀번호와 같아요.'], ['weak_password', 422, '비밀번호는 8자 이상이어야 해요.']]) {
     putSession({ access_token: jwt({ email: 'me@example.com' }) });
     queue(json(200, { access_token: 'NEWAT', refresh_token: 'NEWRT', expires_in: 3600 }), json(status, { error_code: code, msg: 'en' }));
     await assert.rejects(auth.changePassword('cur', 'x'), { message: msg, status });

@@ -43,7 +43,8 @@ export function readAuthRedirect(hash, search) {
   }
   if (get('error') || get('error_code')) {
     const code = get('error_code') || get('error');
-    return { error: { code, message: REDIRECT_ERRORS[code] || REDIRECT_ERRORS[get('error')] || `인증하지 못했어요. (${get('error_description') || code})` } };
+    // 주소는 누구나 꾸밀 수 있으므로 주소에 적힌 문구(error_description 등)는 화면에 보여 주지 않음
+    return { error: { code, message: REDIRECT_ERRORS[code] || REDIRECT_ERRORS[get('error')] || '인증하지 못했어요. 잠시 후 다시 시도해 주세요.' } };
   }
   return null;
 }
@@ -109,13 +110,16 @@ export async function resendSignup(email) {
 
 export function isAuthed() { return !!getSession()?.refresh_token; }
 
+// 새로 정하는 비밀번호의 최소 길이 (Supabase의 Minimum password length와 같게 유지). 로그인할 때는 검사하지 않음
+export const MIN_PASSWORD = 8;
+
 // Supabase Auth(GoTrue) 호출
 const AUTH_ERRORS = {
   invalid_credentials: '이메일 또는 비밀번호가 틀렸어요.',
   email_not_confirmed: '이메일 인증을 먼저 완료해 주세요.',
   user_already_exists: '이미 사용 중인 이메일이에요.',
   email_exists: '이미 사용 중인 이메일이에요.',
-  weak_password: '비밀번호는 6자 이상이어야 해요.',
+  weak_password: `비밀번호는 ${MIN_PASSWORD}자 이상이어야 해요.`,
   email_address_invalid: '사용할 수 없는 이메일 주소예요.',
   over_email_send_rate_limit: '메일 발송 한도를 넘었어요. 잠시 후 다시 시도해 주세요.',
   over_request_rate_limit: '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.',
