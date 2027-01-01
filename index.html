@@ -368,6 +368,18 @@
   </form>
 </dialog>
 
+<!-- 메일의 링크로 로그인하기 전 계정 확인 -->
+<dialog id="link-login-dialog" aria-labelledby="link-login-text">
+  <form method="dialog">
+    <p id="link-login-text"><strong id="link-login-email"></strong> 계정으로 로그인할까요?</p>
+    <p class="link-login-hint">내 이메일이 아니면 취소해 주세요. 쓴 글이 다른 사람 계정에 저장될 수 있어요.</p>
+    <div class="pw-actions">
+      <button type="submit" value="cancel" formnovalidate>취소</button>
+      <button type="submit" value="ok">로그인</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 비밀번호 변경 -->
 <dialog id="pw-dialog" aria-labelledby="pw-dialog-title">
   <form id="pw-form">

@@ -208,7 +208,7 @@ html, body {
 .conflict-error:empty { display: none; }
 
 /* 비밀번호 변경 창, 비밀번호 찾기 알림 */
-#pw-dialog, #forgot-dialog {
+#pw-dialog, #forgot-dialog, #link-login-dialog {
   margin: auto; padding: 22px;
   width: min(320px, calc(100vw - 32px));
   border: 1px solid var(--border); border-radius: 12px;
@@ -216,13 +216,15 @@ html, body {
   font-family: var(--font);
   box-shadow: 0 10px 30px rgba(0,0,0,0.45);
 }
-#pw-dialog::backdrop, #forgot-dialog::backdrop { background: rgba(0,0,0,0.5); }
+#pw-dialog::backdrop, #forgot-dialog::backdrop, #link-login-dialog::backdrop { background: rgba(0,0,0,0.5); }
 #pw-dialog h3 { font-size: 1rem; font-weight: 700; }
 #pw-dialog .login-fields { margin-top: 16px; }
 #pw-dialog .login-fields input { letter-spacing: 0.15em; }
 #pw-dialog .login-fields input::placeholder { letter-spacing: normal; }
-#forgot-dialog p { font-size: 0.88rem; line-height: 1.6; word-break: keep-all; }
-#forgot-dialog .pw-actions { margin-top: 16px; }
+#forgot-dialog p, #link-login-dialog p { font-size: 0.88rem; line-height: 1.6; word-break: keep-all; }
+#forgot-dialog .pw-actions, #link-login-dialog .pw-actions { margin-top: 16px; }
+#link-login-email { overflow-wrap: anywhere; }
+#link-login-dialog .link-login-hint { margin-top: 6px; font-size: 0.75rem; color: var(--text-secondary); }
 #pw-error { margin-top: 10px; font-size: 0.78rem; color: var(--danger); min-height: 18px; }
 .pw-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .pw-actions button {
